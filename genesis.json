@@ -1,0 +1,33 @@
+{
+  "config": {
+    "chainId": 8386,
+    "homesteadBlock": 0,
+    "eip150Block": 0,
+    "eip155Block": 0,
+    "eip158Block": 0,
+    "byzantiumBlock": 0,
+    "constantinopleBlock": 0,
+    "petersburgBlock": 0,
+    "istanbulBlock": 0,
+    "berlinBlock": 0,
+    "londonBlock": 0,
+    "pot": {
+      "period": 1,
+      "epoch": 21600,
+      "minTraceScore": 30,
+      "maxCandidates": 21
+    }
+  },
+  "extraData": "0x0000000000000000000000000000000000000000000000000000000000000000dc2436650c1ab0767ab0edc1267a219f54cf71470000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "gasLimit": 8000000,
+  "difficulty": 1,
+  "alloc": {
+    "0xdc2436650c1ab0767ab0edc1267a219f54cf7147": {
+      "balance": "1000000000000000000000000"
+    }
+  },
+  "baseFeePerGas": 1000000000,
+  "timestamp": 0,
+  "nonce": "0x0000000000000000",
+  "mixHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+}
