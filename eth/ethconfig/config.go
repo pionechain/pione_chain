@@ -25,7 +25,7 @@ import (
 	"github.com/ethereum/go-ethereum/consensus"
 	"github.com/ethereum/go-ethereum/consensus/beacon"
 	"github.com/ethereum/go-ethereum/consensus/clique"
-	"github.com/ethereum/go-ethereum/consensus/pot" 
+	"github.com/ethereum/go-ethereum/consensus/poat" 
 	"github.com/ethereum/go-ethereum/consensus/ethash"
 	"github.com/ethereum/go-ethereum/log"
 	"github.com/ethereum/go-ethereum/core"
@@ -167,21 +167,21 @@ type Config struct {
 // Clique is allowed for now to live standalone, but ethash is forbidden and can
 // only exist on already merged networks.
 func CreateConsensusEngine(config *params.ChainConfig, db ethdb.Database) (consensus.Engine, error) {
-    // ✅ CRITICAL: PoT check FIRST (highest priority)
-    if config.PoT != nil {
-        log.Info("Creating PoT consensus engine", 
+    // ✅ CRITICAL: PoAT check FIRST (highest priority)
+    if config.PoAT != nil {
+        log.Info("Creating PoAT consensus engine", 
             "chainId", config.ChainID,
-            "period", config.PoT.Period,
-            "epoch", config.PoT.Epoch,
-            "maxCandidates", config.PoT.MaxCandidates)
+            "period", config.PoAT.Period,
+            "epoch", config.PoAT.Epoch,
+            "maxCandidates", config.PoAT.MaxCandidates)
         
-        engine := pot.New(config.PoT, db)
+        engine := poat.New(config.PoAT, db)
         if engine == nil {
-            return nil, errors.New("failed to create PoT consensus engine")
+            return nil, errors.New("failed to create PoAT consensus engine")
         }
         
-        log.Info("PoT consensus engine created successfully")
-        return engine, nil  // ✅ Return PoT directly (no Beacon wrapper)
+        log.Info("PoAT consensus engine created successfully")
+        return engine, nil  // ✅ Return PoAT directly (no Beacon wrapper)
     }
     
     // If proof-of-authority is requested, set it up

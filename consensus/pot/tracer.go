@@ -1,6 +1,6 @@
-// Package pot implements the Proof-of-Tracing (PoT) consensus engine.
+// Package poat implements the Proof-of-Tracing (PoAT) consensus engine.
 //
-// PoT is a proof-of-authority consensus protocol that combines traditional
+// PoAT is a proof-of-authority consensus protocol that combines traditional
 // validator-based block signing with transaction tracing capabilities.
 // Validators must demonstrate their ability to trace transaction execution
 // paths in order to maintain their reputation and authorization status.
@@ -16,7 +16,7 @@
 //   - In-memory LRU caches for performance optimization
 //   - Persistent storage for long-term state and recovery
 //   - Thread-safe concurrent access to shared data structures
-package pot
+package poat
 
 import (
 	"context"

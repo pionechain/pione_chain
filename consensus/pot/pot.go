@@ -1,6 +1,6 @@
-// Package pot implements the Proof-of-Tracing (PoT) consensus engine.
+// Package poat implements the Proof-of-Tracing (PoAT) consensus engine.
 //
-// PoT is a proof-of-authority consensus protocol that combines traditional
+// PoAT is a proof-of-authority consensus protocol that combines traditional
 // validator-based block signing with transaction tracing capabilities.
 // Validators must demonstrate their ability to trace transaction execution
 // paths in order to maintain their reputation and authorization status.
@@ -16,7 +16,7 @@
 //   - In-memory LRU caches for performance optimization
 //   - Persistent storage for long-term state and recovery
 //   - Thread-safe concurrent access to shared data structures
-package pot
+package poat
 
 import (
 	"bytes"
@@ -88,7 +88,7 @@ const (
 	activeSetUpdateInterval = 100
 )
 
-// Protocol constants for PoT consensus.
+// Protocol constants for PoAT consensus.
 var (
 	// epochLength is the default number of blocks after which all pending votes
 	// are reset and a checkpoint with the current validator set is created.
@@ -346,11 +346,11 @@ type ValidatorRateLimit struct {
 	PenaltyScore float64
 }
 
-// PoT is the Proof-of-Tracing consensus engine implementation.
+// PoAT is the Proof-of-Tracing consensus engine implementation.
 // It manages validator authorization, block production scheduling, tracing challenges,
 // and reputation tracking in a thread-safe manner.
-type PoT struct {
-	// config contains the PoT-specific consensus configuration parameters.
+type PoAT struct {
+	// config contains the PoAT-specific consensus configuration parameters.
 	config *params.PoTConfig
 
 	// db is the persistent database for storing snapshots and state.
@@ -417,14 +417,14 @@ type PoT struct {
 //   - Challenge and proposal tracking maps
 //
 // Parameters:
-//   - config: PoT-specific configuration including epoch length and validator limits
+//   - config: PoAT-specific configuration including epoch length and validator limits
 //   - db: Persistent database for storing snapshots and historical data
 //
-// Returns a fully initialized PoT engine, or nil if initialization fails.
-func New(config *params.PoTConfig, db ethdb.Database) *PoT {
+// Returns a fully initialized PoAT engine, or nil if initialization fails.
+func New(config *params.PoTConfig, db ethdb.Database) *PoAT {
 	// Validate required parameters
 	if config == nil {
-		log.Error("PoT config is nil")
+		log.Error("PoAT config is nil")
 		return nil
 	}
 	if db == nil {
@@ -467,8 +467,8 @@ func New(config *params.PoTConfig, db ethdb.Database) *PoT {
 		return nil
 	}
 
-	// Create the main PoT engine instance
-	pot := &PoT{
+	// Create the main PoAT engine instance
+	poat := &PoAT{
 		config:          &conf,
 		db:              db,
 		recents:         recents,
@@ -482,17 +482,17 @@ func New(config *params.PoTConfig, db ethdb.Database) *PoT {
 	}
 
 	// Initialize snapshot manager for advanced snapshot operations
-	pot.snapshotManager = NewSnapshotManager(pot)
-	if pot.snapshotManager == nil {
+	poat.snapshotManager = NewSnapshotManager(poat)
+	if poat.snapshotManager == nil {
 		log.Error("Failed to create snapshot manager")
 		return nil
 	}
 
-	log.Info("PoT consensus engine created successfully",
+	log.Info("PoAT consensus engine created successfully",
 		"epoch", conf.Epoch,
 		"maxCandidates", conf.MaxCandidates)
 
-	return pot
+	return poat
 }
 
 // addChallengeAtomic adds a new tracing challenge to the in-memory pool atomically.
@@ -506,26 +506,26 @@ func New(config *params.PoTConfig, db ethdb.Database) *PoT {
 //   - challenge: The tracing challenge to add
 //
 // Returns an error if the challenge already exists or the pool is full.
-func (pot *PoT) addChallengeAtomic(challenge *TracingChallenge) error {
-	pot.challengesLock.Lock()
-	defer pot.challengesLock.Unlock()
+func (poat *PoAT) addChallengeAtomic(challenge *TracingChallenge) error {
+	poat.challengesLock.Lock()
+	defer poat.challengesLock.Unlock()
 
 	// Use the transaction hash as the unique identifier
 	hash := common.BytesToHash(challenge.TxHash[:])
 
 	// Prevent duplicate challenges for the same transaction
-	if _, exists := pot.challenges[hash]; exists {
+	if _, exists := poat.challenges[hash]; exists {
 		return errors.New("challenge already exists")
 	}
 
 	// Enforce memory pool size limit to prevent unbounded growth
 	const maxMemoryChallenges = 1000
-	if len(pot.challenges) >= maxMemoryChallenges {
+	if len(poat.challenges) >= maxMemoryChallenges {
 		return errors.New("in-memory challenge pool is full")
 	}
 
 	// Add the challenge to the pool
-	pot.challenges[hash] = challenge
+	poat.challenges[hash] = challenge
 
 	log.Debug("Challenge added to in-memory pool", "txHash", challenge.TxHash.Hex())
 	return nil
@@ -542,7 +542,7 @@ func (pot *PoT) addChallengeAtomic(challenge *TracingChallenge) error {
 //   - genesisSigners: Initial set of authorized validator addresses
 //
 // Returns an error if initialization fails at any step.
-func (pot *PoT) InitializeGenesis(chain consensus.ChainHeaderReader, genesisSigners []common.Address) error {
+func (poat *PoAT) InitializeGenesis(chain consensus.ChainHeaderReader, genesisSigners []common.Address) error {
 	// Validate inputs
 	if chain == nil {
 		return errors.New("chain is nil")
@@ -558,20 +558,20 @@ func (pot *PoT) InitializeGenesis(chain consensus.ChainHeaderReader, genesisSign
 	}
 
 	// Create the initial snapshot with genesis validators
-	snap := newSnapshot(pot.config, pot.signatures, 0, genesis.Hash(), genesisSigners)
+	snap := newSnapshot(poat.config, poat.signatures, 0, genesis.Hash(), genesisSigners)
 	if snap == nil {
 		return errors.New("failed to create genesis snapshot")
 	}
 
 	// Persist the genesis snapshot to database for recovery
-	if err := snap.store(pot.db); err != nil {
+	if err := snap.store(poat.db); err != nil {
 		return fmt.Errorf("failed to store genesis snapshot: %v", err)
 	}
 
 	// Cache the snapshot for immediate access
-	pot.recents.Add(genesis.Hash(), snap)
+	poat.recents.Add(genesis.Hash(), snap)
 
-	log.Info("Genesis PoT snapshot initialized",
+	log.Info("Genesis PoAT snapshot initialized",
 		"signers", len(genesisSigners),
 		"validators", len(snap.Validators),
 		"hash", genesis.Hash().Hex())
@@ -579,7 +579,7 @@ func (pot *PoT) InitializeGenesis(chain consensus.ChainHeaderReader, genesisSign
 	return nil
 }
 
-// ValidateConfig checks that the PoT configuration is valid and applies defaults.
+// ValidateConfig checks that the PoAT configuration is valid and applies defaults.
 //
 // This method validates critical configuration parameters and sets sensible
 // defaults for optional parameters if not specified. It should be called
@@ -592,21 +592,21 @@ func (pot *PoT) InitializeGenesis(chain consensus.ChainHeaderReader, genesisSign
 //   - MaxCandidates defaults to 21 if not set
 //
 // Returns an error if validation fails.
-func (pot *PoT) ValidateConfig() error {
-	if pot.config == nil {
+func (poat *PoAT) ValidateConfig() error {
+	if poat.config == nil {
 		return errors.New("config is nil")
 	}
 
-	if pot.config.Epoch == 0 {
+	if poat.config.Epoch == 0 {
 		return errors.New("epoch cannot be zero")
 	}
 
-	if pot.config.Period < 1 {
+	if poat.config.Period < 1 {
 		return errors.New("period must be at least 1 second")
 	}
 
-	if pot.config.MaxCandidates == 0 {
-		pot.config.MaxCandidates = 21 // Default value
+	if poat.config.MaxCandidates == 0 {
+		poat.config.MaxCandidates = 21 // Default value
 		log.Info("Using default max candidates", "value", 21)
 	}
 
@@ -622,23 +622,23 @@ func (pot *PoT) ValidateConfig() error {
 //   - header: The block header containing the signature
 //
 // Returns the signer's address or an error if recovery fails.
-func (pot *PoT) Author(header *types.Header) (common.Address, error) {
-	return ecrecover(header, pot.signatures)
+func (poat *PoAT) Author(header *types.Header) (common.Address, error) {
+	return ecrecover(header, poat.signatures)
 }
 
 // VerifyHeader checks whether a block header conforms to the consensus rules.
 //
 // This implements the consensus.Engine interface for single header verification.
 // It validates the header's structure, timestamp, extra data, and other fields
-// according to PoT consensus protocol requirements.
+// according to PoAT consensus protocol requirements.
 //
 // Parameters:
 //   - chain: Chain reader for accessing parent blocks and configuration
 //   - header: The block header to verify
 //
 // Returns nil if valid, or an error describing the validation failure.
-func (pot *PoT) VerifyHeader(chain consensus.ChainHeaderReader, header *types.Header) error {
-	return pot.verifyHeader(chain, header, nil)
+func (poat *PoAT) VerifyHeader(chain consensus.ChainHeaderReader, header *types.Header) error {
+	return poat.verifyHeader(chain, header, nil)
 }
 
 // VerifyHeaders is similar to VerifyHeader but verifies a batch of headers concurrently.
@@ -653,13 +653,13 @@ func (pot *PoT) VerifyHeader(chain consensus.ChainHeaderReader, header *types.He
 // Returns:
 //   - abort channel: Send to this to stop verification
 //   - results channel: Receives verification results (nil or error) for each header
-func (pot *PoT) VerifyHeaders(chain consensus.ChainHeaderReader, headers []*types.Header) (chan<- struct{}, <-chan error) {
+func (poat *PoAT) VerifyHeaders(chain consensus.ChainHeaderReader, headers []*types.Header) (chan<- struct{}, <-chan error) {
 	abort := make(chan struct{})
 	results := make(chan error, len(headers))
 
 	go func() {
 		for i, header := range headers {
-			err := pot.verifyHeader(chain, header, headers[:i])
+			err := poat.verifyHeader(chain, header, headers[:i])
 
 			select {
 			case <-abort:
@@ -686,7 +686,7 @@ func (pot *PoT) VerifyHeaders(chain consensus.ChainHeaderReader, headers []*type
 //   - chain: Chain reader for accessing current state
 //
 // Returns an error if the sync operation fails.
-func (pot *PoT) SyncTracingChallenges(chain consensus.ChainHeaderReader) error {
+func (poat *PoAT) SyncTracingChallenges(chain consensus.ChainHeaderReader) error {
 	if chain == nil {
 		return errors.New("chain is nil")
 	}
@@ -698,17 +698,17 @@ func (pot *PoT) SyncTracingChallenges(chain consensus.ChainHeaderReader) error {
 	}
 
 	// Get the latest snapshot containing challenge data
-	snap, err := pot.snapshot(chain, header.Number.Uint64(), header.Hash(), nil)
+	snap, err := poat.snapshot(chain, header.Number.Uint64(), header.Hash(), nil)
 	if err != nil {
 		return fmt.Errorf("snapshot error: %v", err)
 	}
 
 	// Thread-safe challenge pool update
-	pot.challengesLock.Lock()
-	defer pot.challengesLock.Unlock()
+	poat.challengesLock.Lock()
+	defer poat.challengesLock.Unlock()
 
-	if pot.challenges == nil {
-		pot.challenges = make(map[common.Hash]*TracingChallenge)
+	if poat.challenges == nil {
+		poat.challenges = make(map[common.Hash]*TracingChallenge)
 	}
 
 	currentTime := uint64(time.Now().Unix())
@@ -727,8 +727,8 @@ func (pot *PoT) SyncTracingChallenges(chain consensus.ChainHeaderReader) error {
 
 			// Only sync non-expired, non-duplicate challenges
 			if !expired {
-				if _, exists := pot.challenges[hash]; !exists {
-					pot.challenges[hash] = challenge
+				if _, exists := poat.challenges[hash]; !exists {
+					poat.challenges[hash] = challenge
 					syncedCount++
 				}
 			}
@@ -737,7 +737,7 @@ func (pot *PoT) SyncTracingChallenges(chain consensus.ChainHeaderReader) error {
 
 	log.Info("Tracing challenges synchronized from network",
 		"synced", syncedCount,
-		"total_memory", len(pot.challenges),
+		"total_memory", len(poat.challenges),
 		"total_snapshot", len(snap.Challenges))
 
 	return nil
@@ -757,7 +757,7 @@ func (pot *PoT) SyncTracingChallenges(chain consensus.ChainHeaderReader) error {
 //
 // Parameters:
 //   - chain: Chain reader for accessing blockchain state
-func (pot *PoT) StartNetworkSync(chain consensus.ChainHeaderReader) {
+func (poat *PoAT) StartNetworkSync(chain consensus.ChainHeaderReader) {
 	if chain == nil {
 		log.Error("Cannot start network sync with nil chain")
 		return
@@ -768,13 +768,13 @@ func (pot *PoT) StartNetworkSync(chain consensus.ChainHeaderReader) {
 	go func() {
 		defer ticker.Stop()
 
-		log.Info("PoT network sync started")
+		log.Info("PoAT network sync started")
 
 		for {
 			select {
 			case <-ticker.C:
 				// Attempt to sync challenges from network
-				if err := pot.SyncTracingChallenges(chain); err != nil {
+				if err := poat.SyncTracingChallenges(chain); err != nil {
 					log.Warn("Network sync failed", "error", err)
 				} else {
 					log.Debug("Network sync completed")
@@ -784,7 +784,7 @@ func (pot *PoT) StartNetworkSync(chain consensus.ChainHeaderReader) {
 	}()
 }
 
-// verifyHeader checks whether a header conforms to the PoT consensus rules.
+// verifyHeader checks whether a header conforms to the PoAT consensus rules.
 //
 // This is the core validation method that checks all header fields independently
 // of their relationship to the parent block. It validates:
@@ -801,7 +801,7 @@ func (pot *PoT) StartNetworkSync(chain consensus.ChainHeaderReader) {
 //   - parents: Optional list of parent headers (for batch verification)
 //
 // Returns nil if valid, or a specific error describing the validation failure.
-func (pot *PoT) verifyHeader(chain consensus.ChainHeaderReader, header *types.Header, parents []*types.Header) error {
+func (poat *PoAT) verifyHeader(chain consensus.ChainHeaderReader, header *types.Header, parents []*types.Header) error {
 	// Block number must be present
 	if header.Number == nil {
 		return errUnknownBlock
@@ -814,7 +814,7 @@ func (pot *PoT) verifyHeader(chain consensus.ChainHeaderReader, header *types.He
 	}
 
 	// Checkpoint blocks must have zero beneficiary (coinbase)
-	checkpoint := (number % pot.config.Epoch) == 0
+	checkpoint := (number % poat.config.Epoch) == 0
 	if checkpoint && header.Coinbase != (common.Address{}) {
 		return errors.New("invalid checkpoint beneficiary")
 	}
@@ -846,7 +846,7 @@ func (pot *PoT) verifyHeader(chain consensus.ChainHeaderReader, header *types.He
 		return errors.New("invalid checkpoint signers") // Must be multiple of address length
 	}
 
-	// Mix digest must be empty (no fork protection in PoT currently)
+	// Mix digest must be empty (no fork protection in PoAT currently)
 	if header.MixDigest != (common.Hash{}) {
 		return errors.New("invalid mix digest")
 	}
@@ -864,7 +864,7 @@ func (pot *PoT) verifyHeader(chain consensus.ChainHeaderReader, header *types.He
 	}
 
 	// All basic checks passed, now verify parent-dependent fields
-	return pot.verifyCascadingFields(chain, header, parents)
+	return poat.verifyCascadingFields(chain, header, parents)
 }
 
 // verifyCascadingFields verifies all header fields that depend on parent blocks.
@@ -886,7 +886,7 @@ func (pot *PoT) verifyHeader(chain consensus.ChainHeaderReader, header *types.He
 //   - parents: Optional pre-fetched parent headers (for batch verification)
 //
 // Returns nil if all checks pass, or an error describing the failure.
-func (pot *PoT) verifyCascadingFields(chain consensus.ChainHeaderReader, header *types.Header, parents []*types.Header) error {
+func (poat *PoAT) verifyCascadingFields(chain consensus.ChainHeaderReader, header *types.Header, parents []*types.Header) error {
 	// Genesis block is always valid (no parent to verify against)
 	number := header.Number.Uint64()
 	if number == 0 {
@@ -907,7 +907,7 @@ func (pot *PoT) verifyCascadingFields(chain consensus.ChainHeaderReader, header 
 	}
 
 	// Ensure sufficient time has passed since parent (respects block period)
-	if parent.Time+pot.config.Period > header.Time {
+	if parent.Time+poat.config.Period > header.Time {
 		return errInvalidTimestamp
 	}
 
@@ -932,13 +932,13 @@ func (pot *PoT) verifyCascadingFields(chain consensus.ChainHeaderReader, header 
 	}
 
 	// Retrieve snapshot at parent block for validator set verification
-	snap, err := pot.snapshot(chain, number-1, header.ParentHash, parents)
+	snap, err := poat.snapshot(chain, number-1, header.ParentHash, parents)
 	if err != nil {
 		return err
 	}
 
 	// Checkpoint blocks must have correct signer list in extra data
-	if number%pot.config.Epoch == 0 {
+	if number%poat.config.Epoch == 0 {
 		signers := make([]byte, len(snap.Signers)*common.AddressLength)
 		for i, signer := range snap.signers() {
 			copy(signers[i*common.AddressLength:], signer[:])
@@ -950,7 +950,7 @@ func (pot *PoT) verifyCascadingFields(chain consensus.ChainHeaderReader, header 
 	}
 
 	// Final verification: check the block's signature/seal
-	return pot.verifySeal(chain, snap, header, parents)
+	return poat.verifySeal(chain, snap, header, parents)
 }
 
 // snapshot retrieves the authorization snapshot at a given point in the chain.
@@ -975,7 +975,7 @@ func (pot *PoT) verifyCascadingFields(chain consensus.ChainHeaderReader, header 
 //   - parents: Optional pre-fetched parent headers
 //
 // Returns the snapshot or an error if reconstruction fails.
-func (pot *PoT) snapshot(chain consensus.ChainHeaderReader, number uint64, hash common.Hash, parents []*types.Header) (*Snapshot, error) {
+func (poat *PoAT) snapshot(chain consensus.ChainHeaderReader, number uint64, hash common.Hash, parents []*types.Header) (*Snapshot, error) {
 	// Validate inputs
 	if chain == nil {
 		return nil, errors.New("chain reader is nil")
@@ -992,7 +992,7 @@ func (pot *PoT) snapshot(chain consensus.ChainHeaderReader, number uint64, hash 
 	// Search for snapshot in multiple locations
 	for snap == nil {
 		// 1. Check in-memory cache first (fastest)
-		if s, ok := pot.recents.Get(hash); ok {
+		if s, ok := poat.recents.Get(hash); ok {
 			if s != nil && s.Number == number && s.Hash == hash {
 				snap = s
 				log.Debug("Found snapshot in memory cache", "number", number, "hash", hash.Hex())
@@ -1002,7 +1002,7 @@ func (pot *PoT) snapshot(chain consensus.ChainHeaderReader, number uint64, hash 
 
 		// 2. Check on-disk checkpoint storage
 		if number%checkpointInterval == 0 {
-			if s, err := loadSnapshot(pot.config, pot.signatures, pot.db, hash); err == nil {
+			if s, err := loadSnapshot(poat.config, poat.signatures, poat.db, hash); err == nil {
 				if s != nil && s.Number == number {
 					log.Debug("Loaded snapshot from disk", "number", number, "hash", hash.Hex())
 					snap = s
@@ -1014,7 +1014,7 @@ func (pot *PoT) snapshot(chain consensus.ChainHeaderReader, number uint64, hash 
 		}
 
 		// 3. Handle genesis or checkpoint blocks by extracting validator list
-		if number == 0 || (number%pot.config.Epoch == 0 && (len(headers) > params.FullImmutabilityThreshold || chain.GetHeaderByNumber(number-1) == nil)) {
+		if number == 0 || (number%poat.config.Epoch == 0 && (len(headers) > params.FullImmutabilityThreshold || chain.GetHeaderByNumber(number-1) == nil)) {
 			checkpoint := chain.GetHeaderByNumber(number)
 			if checkpoint != nil {
 				hash := checkpoint.Hash()
@@ -1038,15 +1038,15 @@ func (pot *PoT) snapshot(chain consensus.ChainHeaderReader, number uint64, hash 
 				if len(signers) == 0 {
 					log.Warn("No signers found in checkpoint", "number", number)
 					// Use default signer if available
-					if pot.signer != (common.Address{}) {
-						signers = []common.Address{pot.signer}
-						log.Info("Using default signer for genesis", "signer", pot.signer.Hex())
+					if poat.signer != (common.Address{}) {
+						signers = []common.Address{poat.signer}
+						log.Info("Using default signer for genesis", "signer", poat.signer.Hex())
 					}
 				}
 
-				snap = newSnapshot(pot.config, pot.signatures, number, hash, signers)
+				snap = newSnapshot(poat.config, poat.signatures, number, hash, signers)
 				if snap != nil {
-					if err := snap.store(pot.db); err != nil {
+					if err := snap.store(poat.db); err != nil {
 						log.Warn("Failed to store checkpoint snapshot", "error", err)
 					} else {
 						log.Info("Stored checkpoint snapshot to disk", "number", number, "hash", hash.Hex(), "signers", len(signers))
@@ -1095,11 +1095,11 @@ func (pot *PoT) snapshot(chain consensus.ChainHeaderReader, number uint64, hash 
 
 	// Update in-memory cache with the final snapshot
 	if snap != nil {
-		pot.recents.Add(snap.Hash, snap)
+		poat.recents.Add(snap.Hash, snap)
 
 		// Persist checkpoint snapshots to disk for recovery
 		if snap.Number%checkpointInterval == 0 && len(headers) > 0 {
-			if err := snap.store(pot.db); err != nil {
+			if err := snap.store(poat.db); err != nil {
 				log.Warn("Failed to store snapshot", "number", snap.Number, "error", err)
 			} else {
 				log.Debug("Stored voting snapshot to disk", "number", snap.Number, "hash", snap.Hash.Hex())
@@ -1120,7 +1120,7 @@ func (pot *PoT) snapshot(chain consensus.ChainHeaderReader, number uint64, hash 
 //   - block: Block to check for uncles
 //
 // Returns an error if any uncles are present, nil otherwise.
-func (pot *PoT) VerifyUncles(chain consensus.ChainReader, block *types.Block) error {
+func (poat *PoAT) VerifyUncles(chain consensus.ChainReader, block *types.Block) error {
 	if len(block.Uncles()) > 0 {
 		return errors.New("uncles not allowed")
 	}
@@ -1140,7 +1140,7 @@ func (pot *PoT) VerifyUncles(chain consensus.ChainReader, block *types.Block) er
 //   - chain: Chain reader for accessing current head
 //
 // Returns true if syncing, false if fully synchronized.
-func (pot *PoT) isSyncing(chain consensus.ChainHeaderReader) bool {
+func (poat *PoAT) isSyncing(chain consensus.ChainHeaderReader) bool {
 	if chain == nil {
 		return true // Safe default: assume syncing if no chain access
 	}
@@ -1186,7 +1186,7 @@ func (pot *PoT) isSyncing(chain consensus.ChainHeaderReader) bool {
 //   - parents: Optional parent headers (unused)
 //
 // Returns nil if the seal is valid, or an error describing the failure.
-func (pot *PoT) verifySeal(chain consensus.ChainHeaderReader, snap *Snapshot, header *types.Header, parents []*types.Header) error {
+func (poat *PoAT) verifySeal(chain consensus.ChainHeaderReader, snap *Snapshot, header *types.Header, parents []*types.Header) error {
 	// Genesis block cannot be verified
 	number := header.Number.Uint64()
 	if number == 0 {
@@ -1194,12 +1194,12 @@ func (pot *PoT) verifySeal(chain consensus.ChainHeaderReader, snap *Snapshot, he
 	}
 
 	// Skip expensive signature verification during sync for performance
-	if pot.isSyncing(chain) {
+	if poat.isSyncing(chain) {
 		return nil // Accept block during synchronization
 	}
 
 	// Recover the signer's address from the block signature
-	signer, err := ecrecover(header, pot.signatures)
+	signer, err := ecrecover(header, poat.signatures)
 	if err != nil {
 		return err
 	}
@@ -1219,7 +1219,7 @@ func (pot *PoT) verifySeal(chain consensus.ChainHeaderReader, snap *Snapshot, he
 	}
 
 	// Ensure that the difficulty corresponds to the turn-ness of the signer
-	if !pot.fakeDiff {
+	if !poat.fakeDiff {
 		inturn := snap.inturn(number, signer)
 		if inturn && header.Difficulty.Cmp(diffInTurn) != 0 {
 			return errors.New("wrong difficulty")
@@ -1244,23 +1244,23 @@ func (pot *PoT) verifySeal(chain consensus.ChainHeaderReader, snap *Snapshot, he
 //   - header: The block header to prepare
 //
 // Returns an error if preparation fails (e.g., missing parent block).
-func (pot *PoT) Prepare(chain consensus.ChainHeaderReader, header *types.Header) error {
+func (poat *PoAT) Prepare(chain consensus.ChainHeaderReader, header *types.Header) error {
 	// If the block isn't a checkpoint, cast a random vote (good enough for now)
 	header.Coinbase = common.Address{}
 	header.Nonce = types.BlockNonce{}
 
 	number := header.Number.Uint64()
 	// Assemble the voting snapshot to check which votes make sense
-	snap, err := pot.snapshot(chain, number-1, header.ParentHash, nil)
+	snap, err := poat.snapshot(chain, number-1, header.ParentHash, nil)
 	if err != nil {
 		return err
 	}
 
-	pot.lock.RLock()
-	if number%pot.config.Epoch != 0 {
+	poat.lock.RLock()
+	if number%poat.config.Epoch != 0 {
 		// Gather all the proposals that make sense voting on
-		addresses := make([]common.Address, 0, len(pot.proposals))
-		for address, authorize := range pot.proposals {
+		addresses := make([]common.Address, 0, len(poat.proposals))
+		for address, authorize := range poat.proposals {
 			if snap.validVote(address, authorize) {
 				addresses = append(addresses, address)
 			}
@@ -1268,7 +1268,7 @@ func (pot *PoT) Prepare(chain consensus.ChainHeaderReader, header *types.Header)
 		// If there's pending proposals, cast a vote on them
 		if len(addresses) > 0 {
 			header.Coinbase = addresses[rand.Intn(len(addresses))]
-			if pot.proposals[header.Coinbase] {
+			if poat.proposals[header.Coinbase] {
 				copy(header.Nonce[:], nonceAuthVote)
 			} else {
 				copy(header.Nonce[:], nonceDropVote)
@@ -1277,8 +1277,8 @@ func (pot *PoT) Prepare(chain consensus.ChainHeaderReader, header *types.Header)
 	}
 
 	// Copy signer protected by mutex to avoid race condition
-	signer := pot.signer
-	pot.lock.RUnlock()
+	signer := poat.signer
+	poat.lock.RUnlock()
 
 	// Set the correct difficulty
 	header.Difficulty = calcDifficulty(snap, signer)
@@ -1289,7 +1289,7 @@ func (pot *PoT) Prepare(chain consensus.ChainHeaderReader, header *types.Header)
 	}
 	header.Extra = header.Extra[:extraVanity]
 
-	if number%pot.config.Epoch == 0 {
+	if number%poat.config.Epoch == 0 {
 		for _, signer := range snap.signers() {
 			header.Extra = append(header.Extra, signer[:]...)
 		}
@@ -1304,7 +1304,7 @@ func (pot *PoT) Prepare(chain consensus.ChainHeaderReader, header *types.Header)
 	if parent == nil {
 		return consensus.ErrUnknownAncestor
 	}
-	header.Time = parent.Time + pot.config.Period
+	header.Time = parent.Time + poat.config.Period
 	if header.Time < uint64(time.Now().Unix()) {
 		header.Time = uint64(time.Now().Unix())
 	}
@@ -1313,18 +1313,18 @@ func (pot *PoT) Prepare(chain consensus.ChainHeaderReader, header *types.Header)
 
 // Finalize implements consensus.Engine, finalizing block state.
 //
-// In PoT (like other PoA protocols), there are no block rewards, so this method
+// In PoAT (like other PoA protocols), there are no block rewards, so this method
 // performs no state modifications. The state remains exactly as it was after
 // transaction execution.
 //
 // Parameters:
-//   - chain: Chain reader (unused in PoT)
-//   - header: Block header (unused in PoT)
-//   - state: State database (unchanged in PoT)
-//   - txs: Block transactions (unused in PoT)
-//   - uncles: Uncle blocks (always empty in PoT)
-//   - withdrawals: Validator withdrawals (unused in PoT)
-func (pot *PoT) Finalize(chain consensus.ChainHeaderReader, header *types.Header, state *state.StateDB, txs []*types.Transaction, uncles []*types.Header, withdrawals []*types.Withdrawal) {
+//   - chain: Chain reader (unused in PoAT)
+//   - header: Block header (unused in PoAT)
+//   - state: State database (unchanged in PoAT)
+//   - txs: Block transactions (unused in PoAT)
+//   - uncles: Uncle blocks (always empty in PoAT)
+//   - withdrawals: Validator withdrawals (unused in PoAT)
+func (poat *PoAT) Finalize(chain consensus.ChainHeaderReader, header *types.Header, state *state.StateDB, txs []*types.Transaction, uncles []*types.Header, withdrawals []*types.Withdrawal) {
 	// No block rewards in PoA, so the state remains as is
 }
 
@@ -1339,18 +1339,18 @@ func (pot *PoT) Finalize(chain consensus.ChainHeaderReader, header *types.Header
 //   - header: Block header to finalize
 //   - state: State database after transaction execution
 //   - txs: Transactions included in the block
-//   - uncles: Uncle blocks (must be empty for PoT)
+//   - uncles: Uncle blocks (must be empty for PoAT)
 //   - receipts: Transaction receipts
-//   - withdrawals: Validator withdrawals (not supported in PoT)
+//   - withdrawals: Validator withdrawals (not supported in PoAT)
 //
 // Returns the assembled block or an error if withdrawals are present.
-func (pot *PoT) FinalizeAndAssemble(chain consensus.ChainHeaderReader, header *types.Header, state *state.StateDB, txs []*types.Transaction, uncles []*types.Header, receipts []*types.Receipt, withdrawals []*types.Withdrawal) (*types.Block, error) {
+func (poat *PoAT) FinalizeAndAssemble(chain consensus.ChainHeaderReader, header *types.Header, state *state.StateDB, txs []*types.Transaction, uncles []*types.Header, receipts []*types.Receipt, withdrawals []*types.Withdrawal) (*types.Block, error) {
 	if len(withdrawals) > 0 {
-		return nil, errors.New("pot does not support withdrawals")
+		return nil, errors.New("poat does not support withdrawals")
 	}
 
-	// Finalize block state (no-op in PoT)
-	pot.Finalize(chain, header, state, txs, uncles, nil)
+	// Finalize block state (no-op in PoAT)
+	poat.Finalize(chain, header, state, txs, uncles, nil)
 
 	// Calculate and assign the final state root
 	header.Root = state.IntermediateRoot(chain.Config().IsEIP158(header.Number))
@@ -1367,12 +1367,12 @@ func (pot *PoT) FinalizeAndAssemble(chain consensus.ChainHeaderReader, header *t
 // Parameters:
 //   - signer: The Ethereum address of the authorized validator
 //   - signFn: Callback function to sign block headers
-func (pot *PoT) Authorize(signer common.Address, signFn SignerFn) {
-	pot.lock.Lock()
-	defer pot.lock.Unlock()
+func (poat *PoAT) Authorize(signer common.Address, signFn SignerFn) {
+	poat.lock.Lock()
+	defer poat.lock.Unlock()
 
-	pot.signer = signer
-	pot.signFn = signFn
+	poat.signer = signer
+	poat.signFn = signFn
 }
 
 // Seal attempts to create a sealed block using the local validator's signing credentials.
@@ -1393,7 +1393,7 @@ func (pot *PoT) Authorize(signer common.Address, signFn SignerFn) {
 //   - stop: Channel to signal abortion of the sealing process
 //
 // Returns an error if sealing cannot proceed, or nil if sealing was initiated.
-func (pot *PoT) Seal(chain consensus.ChainHeaderReader, block *types.Block, results chan<- *types.Block, stop <-chan struct{}) error {
+func (poat *PoAT) Seal(chain consensus.ChainHeaderReader, block *types.Block, results chan<- *types.Block, stop <-chan struct{}) error {
 	header := block.Header()
 
 	// Genesis block cannot be sealed
@@ -1402,13 +1402,13 @@ func (pot *PoT) Seal(chain consensus.ChainHeaderReader, block *types.Block, resu
 		return errUnknownBlock
 	}
 	// For 0-period chains, refuse to seal empty blocks (would waste CPU)
-	if pot.config.Period == 0 && len(block.Transactions()) == 0 {
+	if poat.config.Period == 0 && len(block.Transactions()) == 0 {
 		return errors.New("sealing paused while waiting for transactions")
 	}
 	// Get signing credentials without holding lock during entire sealing
-	pot.lock.RLock()
-	signer, signFn := pot.signer, pot.signFn
-	pot.lock.RUnlock()
+	poat.lock.RLock()
+	signer, signFn := poat.signer, poat.signFn
+	poat.lock.RUnlock()
 
 	// Auto-authorize nếu chưa có signer
 	if signer == (common.Address{}) {
@@ -1418,18 +1418,18 @@ func (pot *PoT) Seal(chain consensus.ChainHeaderReader, block *types.Block, resu
 			return errors.New("validator not authorized - no private key available")
 		}
 
-		if err := pot.authorizeFromEnv(privateKeyHex); err != nil {
+		if err := poat.authorizeFromEnv(privateKeyHex); err != nil {
 			log.Error("Failed to authorize validator", "err", err)
 			return fmt.Errorf("validator authorization failed: %v", err)
 		}
 
-		pot.lock.RLock()
-		signer, signFn = pot.signer, pot.signFn
-		pot.lock.RUnlock()
+		poat.lock.RLock()
+		signer, signFn = poat.signer, poat.signFn
+		poat.lock.RUnlock()
 	}
 
 	// Bail out if we're unauthorized to sign a block
-	snap, err := pot.snapshot(chain, number-1, header.ParentHash, nil)
+	snap, err := poat.snapshot(chain, number-1, header.ParentHash, nil)
 	if err != nil {
 		return err
 	}
@@ -1484,24 +1484,24 @@ func (pot *PoT) Seal(chain consensus.ChainHeaderReader, block *types.Block, resu
 
 // CalcDifficulty implements consensus.Engine, calculating block difficulty.
 //
-// In PoT, difficulty is used to indicate whether a validator is producing a block
+// In PoAT, difficulty is used to indicate whether a validator is producing a block
 // during their designated turn (difficulty 2) or out of turn (difficulty 1).
 // This doesn't affect mining like in PoW, but helps prioritize blocks.
 //
 // Parameters:
 //   - chain: Chain reader for accessing snapshots
-//   - time: Timestamp for the new block (unused in PoT)
+//   - time: Timestamp for the new block (unused in PoAT)
 //   - parent: Parent block header
 //
 // Returns the calculated difficulty (2 for in-turn, 1 for out-of-turn).
-func (pot *PoT) CalcDifficulty(chain consensus.ChainHeaderReader, time uint64, parent *types.Header) *big.Int {
-	snap, err := pot.snapshot(chain, parent.Number.Uint64(), parent.Hash(), nil)
+func (poat *PoAT) CalcDifficulty(chain consensus.ChainHeaderReader, time uint64, parent *types.Header) *big.Int {
+	snap, err := poat.snapshot(chain, parent.Number.Uint64(), parent.Hash(), nil)
 	if err != nil {
 		return nil
 	}
-	pot.lock.RLock()
-	signer := pot.signer
-	pot.lock.RUnlock()
+	poat.lock.RLock()
+	signer := poat.signer
+	poat.lock.RUnlock()
 	return calcDifficulty(snap, signer)
 }
 
@@ -1570,15 +1570,15 @@ func calcDifficulty(snap *Snapshot, signer common.Address) *big.Int {
 //
 // Parameters:
 //   - hash: The transaction hash identifying the challenge to remove
-func (pot *PoT) removeChallengeAtomic(hash common.Hash) {
-	pot.challengesLock.Lock()
-	defer pot.challengesLock.Unlock()
+func (poat *PoAT) removeChallengeAtomic(hash common.Hash) {
+	poat.challengesLock.Lock()
+	defer poat.challengesLock.Unlock()
 
-	delete(pot.challenges, hash)
+	delete(poat.challenges, hash)
 
 	log.Debug("Challenge removed",
 		"hash", hash.Hex(),
-		"remaining", len(pot.challenges))
+		"remaining", len(poat.challenges))
 }
 
 // getChallengeAtomic retrieves a challenge from the pool in a thread-safe manner.
@@ -1590,11 +1590,11 @@ func (pot *PoT) removeChallengeAtomic(hash common.Hash) {
 //   - hash: The transaction hash identifying the challenge
 //
 // Returns the challenge and true if found, or nil and false if not found.
-func (pot *PoT) getChallengeAtomic(hash common.Hash) (*TracingChallenge, bool) {
-	pot.challengesLock.RLock()
-	defer pot.challengesLock.RUnlock()
+func (poat *PoAT) getChallengeAtomic(hash common.Hash) (*TracingChallenge, bool) {
+	poat.challengesLock.RLock()
+	defer poat.challengesLock.RUnlock()
 
-	challenge, exists := pot.challenges[hash]
+	challenge, exists := poat.challenges[hash]
 	return challenge, exists
 }
 
@@ -1606,24 +1606,24 @@ func (pot *PoT) getChallengeAtomic(hash common.Hash) (*TracingChallenge, bool) {
 //   - header: The block header to hash
 //
 // Returns the seal hash used for signature generation/verification.
-func (pot *PoT) SealHash(header *types.Header) common.Hash {
+func (poat *PoAT) SealHash(header *types.Header) common.Hash {
 	return SealHash(header)
 }
 
 // Close implements consensus.Engine, terminating any background threads.
 //
-// In the current PoT implementation, there are no background threads that
+// In the current PoAT implementation, there are no background threads that
 // need explicit cleanup, so this is a no-op.
 //
 // Returns nil (never fails).
-func (pot *PoT) Close() error {
+func (poat *PoAT) Close() error {
 	return nil
 }
 
-// APIs returns the RPC APIs exposed by the PoT consensus engine.
+// APIs returns the RPC APIs exposed by the PoAT consensus engine.
 //
 // This implements the consensus.Engine interface. It provides JSON-RPC endpoints
-// for interacting with the PoT consensus, including:
+// for interacting with the PoAT consensus, including:
 //   - Querying validator status and reputation
 //   - Submitting and monitoring tracing challenges
 //   - Viewing active proposals and voting
@@ -1633,29 +1633,29 @@ func (pot *PoT) Close() error {
 //   - chain: Chain reader for accessing blockchain state
 //
 // Returns a slice of RPC API descriptors, or nil if initialization fails.
-func (pot *PoT) APIs(chain consensus.ChainHeaderReader) []rpc.API {
+func (poat *PoAT) APIs(chain consensus.ChainHeaderReader) []rpc.API {
 	if chain == nil {
-		log.Error("Cannot create PoT APIs with nil chain")
+		log.Error("Cannot create PoAT APIs with nil chain")
 		return nil
 	}
 
 	// Store chain reference for sync detection in API methods
-	pot.chain = chain
+	poat.chain = chain
 
 	// Initialize the API service
-	api := NewAPI(chain, pot)
+	api := NewAPI(chain, poat)
 	if api == nil {
-		log.Error("Failed to create PoT API")
+		log.Error("Failed to create PoAT API")
 		return nil
 	}
 
-	log.Info("PoT APIs created successfully",
-		"namespace", "pot",
+	log.Info("PoAT APIs created successfully",
+		"namespace", "poat",
 		"version", "1.0",
 		"initialized", api.initialized)
 
 	return []rpc.API{{
-		Namespace: "pot",
+		Namespace: "poat",
 		Version:   "1.0",
 		Service:   api,
 		Public:    true,
@@ -1681,7 +1681,7 @@ func (pot *PoT) APIs(chain consensus.ChainHeaderReader) []rpc.API {
 //   - privateKeyHex: Hexadecimal private key string (with or without "0x" prefix)
 //
 // Returns an error if the key is invalid or authorization fails.
-func (pot *PoT) authorizeFromEnv(privateKeyHex string) error {
+func (poat *PoAT) authorizeFromEnv(privateKeyHex string) error {
 	// Remove "0x" prefix if present
 	if len(privateKeyHex) == 66 && privateKeyHex[:2] == "0x" {
 		privateKeyHex = privateKeyHex[2:]
@@ -1719,7 +1719,7 @@ func (pot *PoT) authorizeFromEnv(privateKeyHex string) error {
 	}
 
 	// Authorize the validator with the secure signing function
-	pot.Authorize(address, signFn)
+	poat.Authorize(address, signFn)
 
 	log.Info("Validator securely authorized", "address", address.Hex())
 	return nil
@@ -1773,7 +1773,7 @@ func PoTRLP(header *types.Header) []byte {
 //   - proof: The tracing proof submitted by the validator
 //
 // Returns an error if the proof is invalid or the validator is not found.
-func (pot *PoT) SubmitTracingProof(proof *TracingProof) error {
+func (poat *PoAT) SubmitTracingProof(proof *TracingProof) error {
 	if proof == nil {
 		return errors.New("nil proof")
 	}
@@ -1785,13 +1785,13 @@ func (pot *PoT) SubmitTracingProof(proof *TracingProof) error {
 		"completionTime", proof.CompletionTime,
 		"signatureLength", len(proof.Signature))
 
-	pot.lock.Lock()
-	defer pot.lock.Unlock()
+	poat.lock.Lock()
+	defer poat.lock.Unlock()
 
 	// Get latest snapshot với error handling
 	var latestSnap *Snapshot
-	for _, key := range pot.recents.Keys() {
-		if snap, ok := pot.recents.Get(key); ok && snap != nil {
+	for _, key := range poat.recents.Keys() {
+		if snap, ok := poat.recents.Get(key); ok && snap != nil {
 			if latestSnap == nil || snap.Number > latestSnap.Number {
 				latestSnap = snap
 			}
@@ -1837,7 +1837,7 @@ func (pot *PoT) SubmitTracingProof(proof *TracingProof) error {
 	validator.Reputation.LastActive = uint64(time.Now().Unix())
 
 	// Update cache
-	pot.recents.Add(latestSnap.Hash, latestSnap)
+	poat.recents.Add(latestSnap.Hash, latestSnap)
 
 	log.Info("REAL tracing proof processed",
 		"validator", proof.Validator.Hex(),
@@ -1851,7 +1851,7 @@ func (pot *PoT) SubmitTracingProof(proof *TracingProof) error {
 	return nil
 }
 
-// SetTracer injects a transaction tracer into the PoT consensus engine.
+// SetTracer injects a transaction tracer into the PoAT consensus engine.
 //
 // This method allows external components to provide a tracer implementation
 // that the consensus engine can use to generate tracing challenges for validators.
@@ -1859,11 +1859,11 @@ func (pot *PoT) SubmitTracingProof(proof *TracingProof) error {
 //
 // Parameters:
 //   - tracer: The tracer implementation to use for transaction tracing
-func (pot *PoT) SetTracer(tracer RealTracer) {
-	pot.lock.Lock()
-	defer pot.lock.Unlock()
-	pot.tracer = tracer
-	log.Info("Real tracer injected into PoT engine")
+func (poat *PoAT) SetTracer(tracer RealTracer) {
+	poat.lock.Lock()
+	defer poat.lock.Unlock()
+	poat.tracer = tracer
+	log.Info("Real tracer injected into PoAT engine")
 }
 
 // GetTracer retrieves the current transaction tracer from the consensus engine.
@@ -1872,20 +1872,20 @@ func (pot *PoT) SetTracer(tracer RealTracer) {
 // Access is thread-safe using read locking.
 //
 // Returns the current tracer, or nil if no tracer has been set.
-func (pot *PoT) GetTracer() RealTracer {
-	pot.lock.RLock()
-	defer pot.lock.RUnlock()
-	return pot.tracer
+func (poat *PoAT) GetTracer() RealTracer {
+	poat.lock.RLock()
+	defer poat.lock.RUnlock()
+	return poat.tracer
 }
 
 // encodeSigHeader writes the RLP encoding of a header (excluding signature) to a writer.
 //
 // This function encodes all header fields that should be included in the signature,
 // specifically excluding the signature itself from the Extra field. The encoding
-// follows Ethereum's standard header format with PoT-specific constraints.
+// follows Ethereum's standard header format with PoAT-specific constraints.
 //
 // The function enforces that certain post-merge fields (withdrawals, blobs, beacon root)
-// are not present, as PoT doesn't support these features.
+// are not present, as PoAT doesn't support these features.
 //
 // Parameters:
 //   - w: Writer to receive the RLP-encoded data
@@ -1917,18 +1917,18 @@ func encodeSigHeader(w io.Writer, header *types.Header) {
 		enc = append(enc, header.BaseFee)
 	}
 
-	// Verify no post-merge fields are present (PoT doesn't support these)
+	// Verify no post-merge fields are present (PoAT doesn't support these)
 	if header.WithdrawalsHash != nil {
-		panic("unexpected withdrawal hash value in pot")
+		panic("unexpected withdrawal hash value in poat")
 	}
 	if header.ExcessBlobGas != nil {
-		panic("unexpected excess blob gas value in pot")
+		panic("unexpected excess blob gas value in poat")
 	}
 	if header.BlobGasUsed != nil {
-		panic("unexpected blob gas used value in pot")
+		panic("unexpected blob gas used value in poat")
 	}
 	if header.ParentBeaconRoot != nil {
-		panic("unexpected parent beacon root value in pot")
+		panic("unexpected parent beacon root value in poat")
 	}
 
 	// Encode to RLP

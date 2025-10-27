@@ -30,7 +30,7 @@ import (
 	"github.com/ethereum/go-ethereum/consensus"
 	"github.com/ethereum/go-ethereum/consensus/beacon"
 	"github.com/ethereum/go-ethereum/consensus/clique"
-	"github.com/ethereum/go-ethereum/consensus/pot"  // ✅ THÊM DÒNG NÀY
+	"github.com/ethereum/go-ethereum/consensus/poat"  // ✅ THÊM DÒNG NÀY
 	"github.com/ethereum/go-ethereum/core"
 	"github.com/ethereum/go-ethereum/core/bloombits"
 	"github.com/ethereum/go-ethereum/core/rawdb"
@@ -423,8 +423,8 @@ func (s *Ethereum) shouldPreserve(header *types.Header) bool {
 	if _, ok := s.engine.(*clique.Clique); ok {
 		return false
 	}
-	    // ✅ THÊM: PoT có thể cần logic tương tự
-    if _, ok := s.engine.(*pot.PoT); ok {
+	    // ✅ THÊM: PoAT có thể cần logic tương tự
+    if _, ok := s.engine.(*poat.PoAT); ok {
         return false  // Hoặc return s.isLocalBlock(header) tùy thiết kế
     }
 	return s.isLocalBlock(header)
@@ -473,9 +473,9 @@ func (s *Ethereum) StartMining() error {
 			}
 			cli.Authorize(eb, wallet.SignData)
 		}
-		if potEngine, ok := s.engine.(*pot.PoT); ok {
-		log.Info("Starting PoT mining", "validator", eb.Hex())
-		// PoT handles authorization internally in Seal() method
+		if potEngine, ok := s.engine.(*poat.PoAT); ok {
+		log.Info("Starting PoAT mining", "validator", eb.Hex())
+		// PoAT handles authorization internally in Seal() method
 		_ = potEngine // Suppress unused variable warning
 	}
 		// If mining is started, we can disable the transaction rejection mechanism

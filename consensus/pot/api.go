@@ -1,6 +1,6 @@
-// Package pot implements the Proof-of-Tracing (PoT) consensus engine.
+// Package poat implements the Proof-of-Tracing (PoAT) consensus engine.
 //
-// PoT is a proof-of-authority consensus protocol that combines traditional
+// PoAT is a proof-of-authority consensus protocol that combines traditional
 // validator-based block signing with transaction tracing capabilities.
 // Validators must demonstrate their ability to trace transaction execution
 // paths in order to maintain their reputation and authorization status.
@@ -16,7 +16,7 @@
 //   - In-memory LRU caches for performance optimization
 //   - Persistent storage for long-term state and recovery
 //   - Thread-safe concurrent access to shared data structures
-package pot
+package poat
 
 import (
 	"bytes"
@@ -39,7 +39,7 @@ import (
 	"github.com/ethereum/go-ethereum/rpc"
 )
 
-// API provides the RPC interface for controlling PoT consensus operations.
+// API provides the RPC interface for controlling PoAT consensus operations.
 //
 // The API exposes methods for:
 //   - Querying blockchain state and validator information
@@ -55,8 +55,8 @@ type API struct {
 	// chain provides read access to the blockchain headers
 	chain consensus.ChainHeaderReader
 
-	// pot is the underlying PoT consensus engine
-	pot *PoT
+	// poat is the underlying PoAT consensus engine
+	poat *PoAT
 
 	// tracingManager handles intelligent challenge creation and evaluation
 	tracingManager *SmartTracingManager
@@ -71,8 +71,8 @@ type API struct {
 // performance, preventing gaming and ensuring fair challenge distribution.
 // It tracks historical performance and adjusts challenge parameters dynamically.
 type SmartTracingManager struct {
-	// pot is the underlying consensus engine
-	pot *PoT
+	// poat is the underlying consensus engine
+	poat *PoAT
 
 	// chain provides blockchain read access
 	chain consensus.ChainHeaderReader
@@ -131,13 +131,13 @@ type PerformanceMetrics struct {
 // Returns an error if any critical component is missing or uninitialized.
 func (api *API) ensureInitialized() error {
 	if !api.initialized {
-		return errors.New("PoT API not properly initialized")
+		return errors.New("PoAT API not properly initialized")
 	}
 	if api.chain == nil {
 		return errors.New("chain reader is nil")
 	}
-	if api.pot == nil {
-		return errors.New("PoT engine is nil")
+	if api.poat == nil {
+		return errors.New("PoAT engine is nil")
 	}
 	return nil
 }
@@ -166,7 +166,7 @@ func (stm *SmartTracingManager) CreateAdaptiveChallenge(validator common.Address
 
 	// Get current blockchain state
 	header := stm.chain.CurrentHeader()
-	snap, err := stm.pot.snapshot(stm.chain, header.Number.Uint64(), header.Hash(), nil)
+	snap, err := stm.poat.snapshot(stm.chain, header.Number.Uint64(), header.Hash(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -436,7 +436,7 @@ func (stm *SmartTracingManager) AdjustReputationDynamically(validator common.Add
     }
     
     header := stm.chain.CurrentHeader()
-    snap, err := stm.pot.snapshot(stm.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := stm.poat.snapshot(stm.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         return
     }
@@ -511,7 +511,7 @@ func (api *API) GetSnapshot(number *rpc.BlockNumber) (*Snapshot, error) {
 	}
 
 	// Retrieve snapshot from consensus engine
-	snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+	snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("snapshot creation failed: %v", err)
 	}
@@ -544,7 +544,7 @@ func (api *API) GetSnapshotAtHash(hash common.Hash) (*Snapshot, error) {
 	if header == nil {
 		return nil, errUnknownBlock
 	}
-	return api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+	return api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
 }
 
 // GetSigners retrieves the list of authorized block signers.
@@ -567,7 +567,7 @@ func (api *API) GetSigners(number *rpc.BlockNumber) ([]common.Address, error) {
 	if header == nil {
 		return nil, errUnknownBlock
 	}
-	snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+	snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -585,7 +585,7 @@ func (api *API) GetSignersAtHash(hash common.Hash) ([]common.Address, error) {
 	if header == nil {
 		return nil, errUnknownBlock
 	}
-	snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+	snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -605,12 +605,12 @@ func (api *API) Proposals() map[string]bool {
 		return make(map[string]bool)
 	}
 
-	api.pot.lock.RLock()
-	defer api.pot.lock.RUnlock()
+	api.poat.lock.RLock()
+	defer api.poat.lock.RUnlock()
 
 	// Convert addresses to hex strings for JSON serialization
 	proposals := make(map[string]bool)
-	for address, auth := range api.pot.proposals {
+	for address, auth := range api.poat.proposals {
 		proposals[address.Hex()] = auth
 	}
 	return proposals
@@ -627,9 +627,9 @@ func (api *API) Proposals() map[string]bool {
 //
 // The proposal is stored and will be included in blocks signed by this node.
 func (api *API) Propose(address common.Address, auth bool) {
-	api.pot.lock.Lock()
-	defer api.pot.lock.Unlock()
-	api.pot.proposals[address] = auth
+	api.poat.lock.Lock()
+	defer api.poat.lock.Unlock()
+	api.poat.proposals[address] = auth
 }
 
 // GetProposal retrieves details of a specific proposal.
@@ -653,10 +653,10 @@ func (api *API) GetProposal(addressHex string) (*ProposalResponse, error) {
 
 	address := common.HexToAddress(addressHex)
 
-	api.pot.lock.RLock()
-	defer api.pot.lock.RUnlock()
+	api.poat.lock.RLock()
+	defer api.poat.lock.RUnlock()
 
-	proposal, exists := api.pot.proposals[address]
+	proposal, exists := api.poat.proposals[address]
 	return &ProposalResponse{
 		Address:  addressHex,
 		Exists:   exists,
@@ -684,24 +684,24 @@ type ProposalResponse struct {
 // Parameters:
 //   - address: Address of the validator whose proposal to remove
 func (api *API) Discard(address common.Address) {
-	api.pot.lock.Lock()
-	defer api.pot.lock.Unlock()
-	delete(api.pot.proposals, address)
+	api.poat.lock.Lock()
+	defer api.poat.lock.Unlock()
+	delete(api.poat.proposals, address)
 }
 
-func NewAPI(chain consensus.ChainHeaderReader, pot *PoT) *API {
-    if chain == nil || pot == nil {
-        log.Error("Cannot create PoT API with nil parameters")
+func NewAPI(chain consensus.ChainHeaderReader, poat *PoAT) *API {
+    if chain == nil || poat == nil {
+        log.Error("Cannot create PoAT API with nil parameters")
         return nil
     }
     
     api := &API{
         chain:       chain,
-        pot:         pot,
+        poat:         poat,
         initialized: false,
     }
     
-    if pot.GetTracer() == nil {
+    if poat.GetTracer() == nil {
         rpcURL := os.Getenv("RPC_ENDPOINT")
         
         rpcClient, err := rpc.Dial(rpcURL)
@@ -726,15 +726,15 @@ func NewAPI(chain consensus.ChainHeaderReader, pot *PoT) *API {
             return nil
         }
         
-        pot.SetTracer(realTracer)
+        poat.SetTracer(realTracer)
         log.Info("REAL EVM tracer initialized successfully - NO MOCK FALLBACK", 
             "rpc", rpcURL,
             "mode", "REAL_ONLY")
     }
 
-    if pot != nil {
+    if poat != nil {
         api.tracingManager = &SmartTracingManager{
-            pot:                pot,
+            poat:                poat,
             chain:              chain,
             challengeHistory:   make(map[common.Address][]ChallengeRecord),
             performanceTracker: make(map[common.Address]*PerformanceMetrics),
@@ -744,17 +744,17 @@ func NewAPI(chain consensus.ChainHeaderReader, pot *PoT) *API {
         go api.startChallengeSync()
         go api.startChallengeWorker()
 
-        go pot.StartNetworkSync(chain)
+        go poat.StartNetworkSync(chain)
     }
     
-    log.Info("PoT API initialized with NETWORK SYNC enabled")
+    log.Info("PoAT API initialized with NETWORK SYNC enabled")
     return api
 }
 
 func (api *API) GetSyncStatus() map[string]interface{} {
-    api.pot.challengesLock.RLock()
-    memoryCount := len(api.pot.challenges)
-    api.pot.challengesLock.RUnlock()
+    api.poat.challengesLock.RLock()
+    memoryCount := len(api.poat.challenges)
+    api.poat.challengesLock.RUnlock()
     
     snap, err := api.GetSnapshot(nil)
     snapshotCount := 0
@@ -837,7 +837,7 @@ func (api *API) Status() (*StatusResponse, error) {
         return nil, errors.New("current header is nil")
     }
 
-    snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         return nil, fmt.Errorf("snapshot error: %v", err)
     }
@@ -859,7 +859,7 @@ func (api *API) Status() (*StatusResponse, error) {
             continue 
         }
         
-        signer, err := api.pot.Author(blockHeader)
+        signer, err := api.poat.Author(blockHeader)
         if err != nil {
             continue 
         }
@@ -1035,9 +1035,9 @@ func (api *API) GetActiveChallenges(number *rpc.BlockNumber) ([]*ChallengeInfo, 
         }
     }
 
-    api.pot.challengesLock.RLock()
-    if api.pot.challenges != nil {
-        for hash, challenge := range api.pot.challenges {
+    api.poat.challengesLock.RLock()
+    if api.poat.challenges != nil {
+        for hash, challenge := range api.poat.challenges {
             if challenge == nil {
                 continue
             }
@@ -1053,7 +1053,7 @@ func (api *API) GetActiveChallenges(number *rpc.BlockNumber) ([]*ChallengeInfo, 
             }
         }
     }
-    api.pot.challengesLock.RUnlock()
+    api.poat.challengesLock.RUnlock()
 
     result := make([]*ChallengeInfo, 0, len(challengeMap))
     for hash, challenge := range challengeMap {
@@ -1076,10 +1076,10 @@ func (api *API) GetActiveChallenges(number *rpc.BlockNumber) ([]*ChallengeInfo, 
             return 0
         }(),
         "memory_count", func() int {
-            api.pot.challengesLock.RLock()
-            defer api.pot.challengesLock.RUnlock()
-            if api.pot.challenges != nil {
-                return len(api.pot.challenges)
+            api.poat.challengesLock.RLock()
+            defer api.poat.challengesLock.RUnlock()
+            if api.poat.challenges != nil {
+                return len(api.poat.challenges)
             }
             return 0
         }(),
@@ -1096,7 +1096,7 @@ func (api *API) syncChallenges() error {
         return errors.New("current header is nil")
     }
     
-    snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         return fmt.Errorf("snapshot error: %v", err)
     }
@@ -1134,19 +1134,19 @@ func (api *API) syncChallenges() error {
         }
     }
     
-    api.pot.challengesLock.Lock()
-    defer api.pot.challengesLock.Unlock()
+    api.poat.challengesLock.Lock()
+    defer api.poat.challengesLock.Unlock()
 
-    if api.pot.challenges == nil {
-        api.pot.challenges = make(map[common.Hash]*TracingChallenge)
+    if api.poat.challenges == nil {
+        api.poat.challenges = make(map[common.Hash]*TracingChallenge)
     }
     
     syncFromSnapshot := 0
     syncToSnapshot := 0
 
     for hash, challenge := range tempFromSnapshot {
-        if _, exists := api.pot.challenges[hash]; !exists {
-            api.pot.challenges[hash] = challenge
+        if _, exists := api.poat.challenges[hash]; !exists {
+            api.poat.challenges[hash] = challenge
             syncFromSnapshot++
             log.Debug("Challenge synced from network", 
                 "hash", hash.Hex(),
@@ -1155,7 +1155,7 @@ func (api *API) syncChallenges() error {
     }
 
     challengesToBroadcast := make([]*TracingChallenge, 0)
-    for hash, challenge := range api.pot.challenges {
+    for hash, challenge := range api.poat.challenges {
         if challenge == nil {
             continue
         }
@@ -1170,14 +1170,14 @@ func (api *API) syncChallenges() error {
     }
     
     expiredHashes := make([]common.Hash, 0)
-    for hash, challenge := range api.pot.challenges {
+    for hash, challenge := range api.poat.challenges {
         if challenge != nil && currentTime > challenge.Timestamp + challengeTimeout {
             expiredHashes = append(expiredHashes, hash)
         }
     }
     
     for _, hash := range expiredHashes {
-        delete(api.pot.challenges, hash)
+        delete(api.poat.challenges, hash)
     }
     
     if syncFromSnapshot > 0 || syncToSnapshot > 0 || len(expiredHashes) > 0 {
@@ -1185,7 +1185,7 @@ func (api *API) syncChallenges() error {
             "from_network", syncFromSnapshot,
             "to_broadcast", syncToSnapshot,
             "expired_cleaned", len(expiredHashes),
-            "memory_total", len(api.pot.challenges),
+            "memory_total", len(api.poat.challenges),
             "snapshot_total", len(snap.Challenges))
     }
     
@@ -1211,7 +1211,7 @@ func (api *API) IsActiveValidator(address common.Address, number *rpc.BlockNumbe
 	if header == nil {
 		return false, errUnknownBlock
 	}
-	snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+	snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
 	if err != nil {
 		return false, err
 	}
@@ -1249,7 +1249,7 @@ func (api *API) SubmitTracingProof(ctx context.Context, proof *TracingProof) err
     }
     
     header := api.chain.CurrentHeader()
-    snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         return fmt.Errorf("snapshot error: %v", err)
     }
@@ -1263,7 +1263,7 @@ func (api *API) SubmitTracingProof(ctx context.Context, proof *TracingProof) err
     }
 
     proofHash := api.createProofIdentityHash(proof)
-    api.pot.seenProofs.Add(proofHash, true)
+    api.poat.seenProofs.Add(proofHash, true)
     
     log.Info("Tracing proof accepted", 
         "validator", proof.Validator.Hex(),
@@ -1275,7 +1275,7 @@ func (api *API) SubmitTracingProof(ctx context.Context, proof *TracingProof) err
 
 func (api *API) verifyTraceStepsAuthenticity(ctx context.Context, proof *TracingProof) error {
 
-    tracer := api.pot.GetTracer()
+    tracer := api.poat.GetTracer()
     if tracer == nil {
         return errors.New("tracer not available for verification")
     }
@@ -1363,7 +1363,7 @@ func (api *API) GetValidatorTier(address common.Address, number *rpc.BlockNumber
         return "", errUnknownBlock
     }
     
-    snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         return "", err
     }
@@ -1391,7 +1391,7 @@ func (api *API) GetTracingRequirements(address common.Address, number *rpc.Block
         return nil, errUnknownBlock
     }
     
-    snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         return nil, err
     }
@@ -1417,7 +1417,7 @@ func (api *API) validateChallengeExists(proof *TracingProof) error {
     var challenge *TracingChallenge
     var found bool
  
-    challenge, found = api.pot.getChallengeAtomic(challengeHash)
+    challenge, found = api.poat.getChallengeAtomic(challengeHash)
     if found {
         log.Debug("Challenge found in memory", "hash", challengeHash.Hex())
     }
@@ -1428,7 +1428,7 @@ func (api *API) validateChallengeExists(proof *TracingProof) error {
             return errors.New("cannot get current header")
         }
         
-        snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+        snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
         if err != nil {
             return fmt.Errorf("snapshot error: %v", err)
         }
@@ -1439,7 +1439,7 @@ func (api *API) validateChallengeExists(proof *TracingProof) error {
                 found = true
                 log.Debug("Challenge found in snapshot", "hash", challengeHash.Hex())
 
-                if err := api.pot.addChallengeAtomic(snapshotChallenge); err != nil {
+                if err := api.poat.addChallengeAtomic(snapshotChallenge); err != nil {
                     log.Warn("Failed to sync challenge to memory", "error", err)
                 }
             }
@@ -1549,17 +1549,17 @@ func (api *API) createSignatureMessage(proof *TracingProof) []byte {
 }
 
 func (api *API) applyPenalty(validator common.Address, penaltyType string) {
-    api.pot.rateLimitLock.Lock()
-    defer api.pot.rateLimitLock.Unlock()
+    api.poat.rateLimitLock.Lock()
+    defer api.poat.rateLimitLock.Unlock()
     
-    if api.pot.rateLimits == nil {
-        api.pot.rateLimits = make(map[common.Address]*ValidatorRateLimit)
+    if api.poat.rateLimits == nil {
+        api.poat.rateLimits = make(map[common.Address]*ValidatorRateLimit)
     }
     
-    limit := api.pot.rateLimits[validator]
+    limit := api.poat.rateLimits[validator]
     if limit == nil {
         limit = &ValidatorRateLimit{}
-        api.pot.rateLimits[validator] = limit
+        api.poat.rateLimits[validator] = limit
     }
     
     switch penaltyType {
@@ -1581,7 +1581,7 @@ func (api *API) applyPenalty(validator common.Address, penaltyType string) {
 
 func (api *API) updateValidatorState(proof *TracingProof) error {
     header := api.chain.CurrentHeader()
-    snap, err := api.pot.snapshotManager.GetSnapshot(
+    snap, err := api.poat.snapshotManager.GetSnapshot(
         api.chain, 
         header.Number.Uint64(), 
         header.Hash(),
@@ -1611,7 +1611,7 @@ func (api *API) updateValidatorState(proof *TracingProof) error {
 
 func (api *API) validateReplayProtection(proof *TracingProof) error {
     header := api.chain.CurrentHeader()
-    snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         return err
     }
@@ -1630,7 +1630,7 @@ func (api *API) validateReplayProtection(proof *TracingProof) error {
     }
     
     proofHash := api.createProofIdentityHash(proof)
-    if api.pot.seenProofs.Contains(proofHash) {
+    if api.poat.seenProofs.Contains(proofHash) {
         return errors.New("duplicate proof detected")
     }
     
@@ -1643,24 +1643,24 @@ func (api *API) validateReplayProtection(proof *TracingProof) error {
 
 func (api *API) checkValidatorRateLimit(validator common.Address, actionType string) error {
 
-    if err := api.pot.rateLimit.CheckAndUpdateLimit(validator, actionType); err != nil {
+    if err := api.poat.rateLimit.CheckAndUpdateLimit(validator, actionType); err != nil {
         return err
     }
 
 
-    api.pot.rateLimitLock.Lock()
-    defer api.pot.rateLimitLock.Unlock()
+    api.poat.rateLimitLock.Lock()
+    defer api.poat.rateLimitLock.Unlock()
     
-    if api.pot.rateLimits == nil {
-        api.pot.rateLimits = make(map[common.Address]*ValidatorRateLimit)
+    if api.poat.rateLimits == nil {
+        api.poat.rateLimits = make(map[common.Address]*ValidatorRateLimit)
     }
     
-    limit, exists := api.pot.rateLimits[validator]
+    limit, exists := api.poat.rateLimits[validator]
     if !exists {
         limit = &ValidatorRateLimit{
             WindowStart: time.Now(),
         }
-        api.pot.rateLimits[validator] = limit
+        api.poat.rateLimits[validator] = limit
     }
     
     now := time.Now()
@@ -1681,7 +1681,7 @@ func (api *API) checkValidatorRateLimit(validator common.Address, actionType str
 
 func (api *API) updateValidatorNonce(validator common.Address, nonce uint64) error {
     header := api.chain.CurrentHeader()
-    snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         return err
     }
@@ -1692,7 +1692,7 @@ func (api *API) updateValidatorNonce(validator common.Address, nonce uint64) err
 }
 
 func (api *API) validateTransactionExists(txHash common.Hash) error {
-    tracer := api.pot.GetTracer()
+    tracer := api.poat.GetTracer()
     if tracer == nil {
 
         return errors.New("REAL tracer not available - cannot validate transaction")
@@ -1710,7 +1710,7 @@ func (api *API) validateTransactionExists(txHash common.Hash) error {
 
 func (api *API) validateChallengePermission(validator common.Address) error {
     header := api.chain.CurrentHeader()
-    snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         return fmt.Errorf("snapshot error: %v", err)
     }
@@ -1753,7 +1753,7 @@ func (api *API) CreateTracingChallenge(ctx context.Context, txHash common.Hash, 
    
     header := api.chain.CurrentHeader()
     if header != nil {
-        if err := api.pot.globalRateLimit.CheckGlobalChallengeLimit(header.Number.Uint64()); err != nil {
+        if err := api.poat.globalRateLimit.CheckGlobalChallengeLimit(header.Number.Uint64()); err != nil {
             return nil, fmt.Errorf("global rate limit exceeded: %v", err)
         }
     }
@@ -1770,7 +1770,7 @@ func (api *API) CreateTracingChallenge(ctx context.Context, txHash common.Hash, 
         Difficulty: difficulty,
     }
 
-    if err := api.pot.addChallengeAtomic(challenge); err != nil {
+    if err := api.poat.addChallengeAtomic(challenge); err != nil {
 
         if strings.Contains(err.Error(), "already exists") {
              return nil, err
@@ -1790,9 +1790,9 @@ func (api *API) CreateTracingChallenge(ctx context.Context, txHash common.Hash, 
 
 
 func (api *API) getCurrentSigner() common.Address {
-    api.pot.lock.RLock()
-    defer api.pot.lock.RUnlock()
-    return api.pot.signer
+    api.poat.lock.RLock()
+    defer api.poat.lock.RUnlock()
+    return api.poat.signer
 }
 
 func (api *API) validateTraceQuality(proof *TracingProof) error {
@@ -1836,7 +1836,7 @@ func (api *API) GetValidatorMetrics(address common.Address, number *rpc.BlockNum
 	if header == nil {
 		return nil, errUnknownBlock
 	}
-	snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+	snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1859,7 +1859,7 @@ func (api *API) GetNetworkStats(number *rpc.BlockNumber) (*NetworkStats, error) 
 	if header == nil {
 		return nil, errUnknownBlock
 	}
-	snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+	snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2025,7 +2025,7 @@ func (api *API) processActiveChallenges() error {
         return nil
     }
 
-    tracer := api.pot.GetTracer()
+    tracer := api.poat.GetTracer()
     if tracer == nil {
         log.Error("Real tracer not initialized - skipping challenge processing")
         return errors.New("tracer not available")
@@ -2086,7 +2086,7 @@ func (api *API) processRealTracingChallenge(challenge *TracingChallenge) bool {
         "difficulty", challenge.Difficulty,
         "mode", "REAL_ONLY")
     
-    tracer := api.pot.GetTracer()
+    tracer := api.poat.GetTracer()
     if tracer == nil {
         log.Error("REAL tracer not available - CANNOT PROCESS")
         return false
@@ -2187,9 +2187,9 @@ func (api *API) submitRealTracingProof(challenge *TracingChallenge, traceSteps [
  
     message := api.createSignatureMessage(proof)
     
-    api.pot.lock.RLock()
-    signFn := api.pot.signFn
-    api.pot.lock.RUnlock()
+    api.poat.lock.RLock()
+    signFn := api.poat.signFn
+    api.poat.lock.RUnlock()
     
     if signFn == nil {
         log.Error("No signing function available")
@@ -2208,7 +2208,7 @@ func (api *API) submitRealTracingProof(challenge *TracingChallenge, traceSteps [
     
     proof.Signature = signature
     
-    if err := api.pot.SubmitTracingProof(proof); err != nil {
+    if err := api.poat.SubmitTracingProof(proof); err != nil {
         log.Warn("Failed to submit REAL tracing proof", 
             "txHash", challenge.TxHash.Hex(),
             "error", err)
@@ -2233,13 +2233,13 @@ func (api *API) GetGlobalRateLimitStats() map[string]interface{} {
         }
     }
     
-    if api.pot.globalRateLimit == nil {
+    if api.poat.globalRateLimit == nil {
         return map[string]interface{}{
             "error": "global rate limit not initialized",
         }
     }
     
-    stats := api.pot.globalRateLimit.GetStats()
+    stats := api.poat.globalRateLimit.GetStats()
     stats["enabled"] = true
     stats["maxPerBlock"] = 50
     stats["maxPerHour"] = 1000
@@ -2256,10 +2256,10 @@ func (api *API) HealthCheck() (map[string]interface{}, error) {
         return result, err
     }
     
-    api.pot.lock.RLock()
-    hasSigner := api.pot.signer != (common.Address{})
-    hasSignFn := api.pot.signFn != nil
-    api.pot.lock.RUnlock()
+    api.poat.lock.RLock()
+    hasSigner := api.poat.signer != (common.Address{})
+    hasSignFn := api.poat.signFn != nil
+    api.poat.lock.RUnlock()
     
     if !hasSigner {
         result["status"] = "degraded"
@@ -2276,7 +2276,7 @@ func (api *API) HealthCheck() (map[string]interface{}, error) {
         return result, errors.New("no current header")
     }
     
-    snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+    snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
     if err != nil {
         result["status"] = "degraded"
         result["snapshot_error"] = err.Error()
@@ -2289,9 +2289,9 @@ func (api *API) HealthCheck() (map[string]interface{}, error) {
         result["active_challenges"] = len(snap.Challenges)
     }
 
-    api.pot.challengesLock.RLock()
-    memoryChallenges := len(api.pot.challenges)
-    api.pot.challengesLock.RUnlock()
+    api.poat.challengesLock.RLock()
+    memoryChallenges := len(api.poat.challenges)
+    api.poat.challengesLock.RUnlock()
     
     result["memory_challenges"] = memoryChallenges
 
@@ -2311,14 +2311,14 @@ func (api *API) GetDiagnostics() (map[string]interface{}, error) {
     
     result := make(map[string]interface{})
 
-    api.pot.lock.RLock()
-    result["signer"] = api.pot.signer.Hex()
-    result["has_sign_fn"] = api.pot.signFn != nil
-    api.pot.lock.RUnlock()
+    api.poat.lock.RLock()
+    result["signer"] = api.poat.signer.Hex()
+    result["has_sign_fn"] = api.poat.signFn != nil
+    api.poat.lock.RUnlock()
 
     header := api.chain.CurrentHeader()
     if header != nil {
-        snap, err := api.pot.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
+        snap, err := api.poat.snapshot(api.chain, header.Number.Uint64(), header.Hash(), nil)
         if err == nil {
             result["snapshot"] = map[string]interface{}{
                 "number":      snap.Number,
@@ -2333,15 +2333,15 @@ func (api *API) GetDiagnostics() (map[string]interface{}, error) {
         }
     }
 
-    api.pot.challengesLock.RLock()
-    result["memory_challenges"] = len(api.pot.challenges)
-    api.pot.challengesLock.RUnlock()
+    api.poat.challengesLock.RLock()
+    result["memory_challenges"] = len(api.poat.challenges)
+    api.poat.challengesLock.RUnlock()
 
-    api.pot.rateLimitLock.RLock()
-    result["rate_limits"] = len(api.pot.rateLimits)
-    api.pot.rateLimitLock.RUnlock()
+    api.poat.rateLimitLock.RLock()
+    result["rate_limits"] = len(api.poat.rateLimits)
+    api.poat.rateLimitLock.RUnlock()
 
-    result["cache_size"] = api.pot.recents.Len()
+    result["cache_size"] = api.poat.recents.Len()
     
     return result, nil
 }

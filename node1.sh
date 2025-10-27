@@ -94,7 +94,7 @@ echo -e "- HTTP Port: 8545"
 echo -e "- WS Port: 8546"
 echo -e "- Real EVM Tracing: ENABLED"
 echo -e "- Debug APIs: ENABLED"
-echo -e "- PoT APIs: ENABLED"
+echo -e "- PoAT APIs: ENABLED"
 echo
 
 if read_private_key; then

@@ -32,7 +32,7 @@ var Modules = map[string]string{
 	"vflux":    VfluxJs,
 	"dev":      DevJs,
 	"security":   SecurityJs, 
-	"pot":      PoTJs,
+	"poat":      PoTJs,
 }
 
 const CliqueJs = `
@@ -993,7 +993,7 @@ web3._extend({
 
 const PoTJs = `
 web3._extend({
-	property: 'pot',
+	property: 'poat',
 	methods: [
 		// ============= Core Snapshot Methods (giống Clique) =============
 		new web3._extend.Method({

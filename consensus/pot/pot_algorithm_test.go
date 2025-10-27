@@ -1,6 +1,6 @@
 // ============= pot_algorithm_test.go - Comprehensive Algorithm Testing =============
 
-package pot
+package poat
 
 import (
 	"crypto/ecdsa"
@@ -256,14 +256,14 @@ func TestActiveSetSelection(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
-	if pot == nil {
-		t.Fatal("Failed to create PoT instance")
+	poat := New(config, db)
+	if poat == nil {
+		t.Fatal("Failed to create PoAT instance")
 	}
 	
 	// Create snapshot with validators
 	signers, _ := createTestSigners(20)
-	snap := newSnapshot(config, pot.signatures, 0, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 0, common.Hash{}, signers)
 	if snap == nil {
 		t.Fatal("Failed to create snapshot")
 	}
@@ -352,13 +352,13 @@ func TestActiveSetDeterminism(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(15)
 	
 	// Create two identical snapshots
-	snap1 := newSnapshot(config, pot.signatures, 100, common.Hash{1}, signers)
-	snap2 := newSnapshot(config, pot.signatures, 100, common.Hash{1}, signers)
+	snap1 := newSnapshot(config, poat.signatures, 100, common.Hash{1}, signers)
+	snap2 := newSnapshot(config, poat.signatures, 100, common.Hash{1}, signers)
 	
 	// Setup identical validators
 	for i, addr := range signers {
@@ -416,12 +416,12 @@ func TestDifficultyCalculation(t *testing.T) {
     }
     
     db := rawdb.NewMemoryDatabase()
-    pot := New(config, db)
+    poat := New(config, db)
     
     signers, _ := createTestSigners(5)
     
 	t.Run("In-Turn Difficulty", func(t *testing.T) {
-		snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+		snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
 		
 		// ✅ LẤY SORTED SIGNERS (giống inturn() dùng)
 		sortedSigners := snap.signers()
@@ -440,7 +440,7 @@ func TestDifficultyCalculation(t *testing.T) {
 	})
     
 	t.Run("Out-of-Turn Difficulty", func(t *testing.T) {
-		snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+		snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
 		
 		// ✅ LẤY SORTED SIGNERS
 		sortedSigners := snap.signers()
@@ -462,7 +462,7 @@ func TestDifficultyCalculation(t *testing.T) {
 	})
     
     t.Run("Unauthorized Signer", func(t *testing.T) {
-        snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+        snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
         
         unauthorizedKey, _ := crypto.GenerateKey()
         unauthorizedAddr := crypto.PubkeyToAddress(unauthorizedKey.PublicKey)
@@ -484,7 +484,7 @@ func TestInturnCalculation(t *testing.T) {
     }
     
     db := rawdb.NewMemoryDatabase()
-    pot := New(config, db)
+    poat := New(config, db)
     
     tests := []struct {
         name          string
@@ -504,7 +504,7 @@ func TestInturnCalculation(t *testing.T) {
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
             signers, _ := createTestSigners(tt.signerCount)
-            snap := newSnapshot(config, pot.signatures, 0, common.Hash{}, signers)
+            snap := newSnapshot(config, poat.signatures, 0, common.Hash{}, signers)
             
             // ✅ FIX: Get SORTED signer list (như inturn() sử dụng)
             sortedSigners := snap.signers()
@@ -545,10 +545,10 @@ func TestChallengeAdaptiveDifficulty(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(5)
-	snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
 	
 	// Setup validators with different tiers
 	tiers := []struct {
@@ -598,10 +598,10 @@ func TestChallengeFrequency(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(5)
-	snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
 	
 	frequencies := []struct {
 		score     float64
@@ -728,10 +728,10 @@ func TestSnapshotCopy(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(5)
-	original := newSnapshot(config, pot.signatures, 100, common.Hash{1}, signers)
+	original := newSnapshot(config, poat.signatures, 100, common.Hash{1}, signers)
 	
 	// Add some data
 	original.Validators[signers[0]].Reputation.TotalBlocks = 50
@@ -786,10 +786,10 @@ func TestRecentlySignedCheck(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, keys := createTestSigners(5)
-	snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
 	
 	// Signer 0 signed block 98
 	snap.Recents[98] = signers[0]
@@ -808,7 +808,7 @@ func TestRecentlySignedCheck(t *testing.T) {
 		chain := newTestChainReader()
 		chain.current = createTestHeader(100, common.Hash{}, signers[0], nil)
 
-		err := pot.verifySeal(chain, snap, header, nil) // << THAY THẾ nil bằng chain
+		err := poat.verifySeal(chain, snap, header, nil) // << THAY THẾ nil bằng chain
 
 		// We EXPECT an error here. If there is no error, the test fails.
 // ✅ FIX: Use errors.Is for robust error checking.
@@ -872,10 +872,10 @@ func BenchmarkActiveSetUpdate(b *testing.B) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(100)
-	snap := newSnapshot(config, pot.signatures, 0, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 0, common.Hash{}, signers)
 	
 	// Setup validators
 	for i, addr := range signers {
@@ -909,10 +909,10 @@ func BenchmarkDifficultyCalculation(b *testing.B) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(21)
-	snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
 	
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -928,10 +928,10 @@ func BenchmarkSnapshotCopy(b *testing.B) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(50)
-	snap := newSnapshot(config, pot.signatures, 1000, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 1000, common.Hash{}, signers)
 	
 	// Add data
 	for _, addr := range signers {
@@ -967,9 +967,9 @@ func TestFullConsensusFlow(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
-	if pot == nil {
-		t.Fatal("Failed to create PoT instance")
+	poat := New(config, db)
+	if poat == nil {
+		t.Fatal("Failed to create PoAT instance")
 	}
 	
 	signers, keys := createTestSigners(5)
@@ -989,7 +989,7 @@ func TestFullConsensusFlow(t *testing.T) {
 	chain.headers[0] = genesis
 	chain.current = genesis
 	
-	if err := pot.InitializeGenesis(chain, signers); err != nil {
+	if err := poat.InitializeGenesis(chain, signers); err != nil {
 		t.Fatalf("Failed to initialize genesis: %v", err)
 	}
 	
@@ -1000,7 +1000,7 @@ func TestFullConsensusFlow(t *testing.T) {
 		
 		for blockNum := uint64(1); blockNum <= 10; blockNum++ {
 			// ✅ Get snapshot của parent block
-			snap, err := pot.snapshot(chain, blockNum-1, parent.Hash(), nil)
+			snap, err := poat.snapshot(chain, blockNum-1, parent.Hash(), nil)
 			if err != nil {
 				t.Fatalf("Failed to get snapshot for block %d: %v", blockNum, err)
 			}
@@ -1025,19 +1025,19 @@ func TestFullConsensusFlow(t *testing.T) {
 				t.Fatalf("No key found for signer %s", signer.Hex())
 			}
 
-			// ✅ FIX: AUTHORIZE! Báo cho pot engine biết "bây giờ bạn là signer này".
+			// ✅ FIX: AUTHORIZE! Báo cho poat engine biết "bây giờ bạn là signer này".
 			// Điều này cực kỳ quan trọng để Prepare() tính toán đúng difficulty.
 			localKey := key // Tạo bản sao local để closure bên dưới sử dụng
 			signFn := func(account accounts.Account, mimeType string, message []byte) ([]byte, error) {
 				return crypto.Sign(message, localKey)
 			}
-			pot.Authorize(signer, signFn)
+			poat.Authorize(signer, signFn)
 
 			header := createTestHeader(blockNum, parent.Hash(), signer, nil)
 
 			// ✅ CRITICAL FIX: Set timestamp CORRECTLY (giữ nguyên logic của bạn)
 			currentTime := uint64(time.Now().Unix())
-			minTime := parent.Time + pot.config.Period
+			minTime := parent.Time + poat.config.Period
 			if minTime > currentTime {
 				header.Time = minTime
 				waitDuration := time.Duration(minTime - currentTime) * time.Second
@@ -1047,7 +1047,7 @@ func TestFullConsensusFlow(t *testing.T) {
 			}
 
 			// ✅ Prepare (Bây giờ sẽ tính difficulty đúng)
-			if err := pot.Prepare(chain, header); err != nil {
+			if err := poat.Prepare(chain, header); err != nil {
 				t.Fatalf("Prepare failed for block %d: %v", blockNum, err)
 			}
 
@@ -1060,7 +1060,7 @@ func TestFullConsensusFlow(t *testing.T) {
 			copy(header.Extra[len(header.Extra)-extraSeal:], signature)
 
 			// ✅ Verify (Sẽ không còn lỗi "wrong difficulty" nữa)
-			if err := pot.VerifyHeader(chain, header); err != nil {
+			if err := poat.VerifyHeader(chain, header); err != nil {
 				if strings.Contains(err.Error(), "invalid baseFee") {
 					t.Logf("⚠️ BaseFee mismatch (±1 wei) ignored for block %d: %v", blockNum, err)
 				} else {
@@ -1075,7 +1075,7 @@ func TestFullConsensusFlow(t *testing.T) {
 	})
 	
 	t.Run("Verify Snapshot Evolution", func(t *testing.T) {
-		snap, err := pot.snapshot(chain, 10, chain.headers[10].Hash(), nil)
+		snap, err := poat.snapshot(chain, 10, chain.headers[10].Hash(), nil)
 		if err != nil {
 			t.Fatalf("Failed to get snapshot: %v", err)
 		}
@@ -1108,7 +1108,7 @@ func TestValidatorReputationEvolution(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, keys := createTestSigners(3)
 	chain := newTestChainReader()
@@ -1124,7 +1124,7 @@ func TestValidatorReputationEvolution(t *testing.T) {
 	chain.headers[0] = genesis
 	chain.current = genesis
 	
-	pot.InitializeGenesis(chain, signers)
+	poat.InitializeGenesis(chain, signers)
 	
 	// Mine 30 blocks
 	parent := genesis
@@ -1134,7 +1134,7 @@ func TestValidatorReputationEvolution(t *testing.T) {
 		key := keys[signerIndex]
 		
 		header := createTestHeader(blockNum, parent.Hash(), signer, nil)
-		pot.Prepare(chain, header)
+		poat.Prepare(chain, header)
 		
 		sighash := crypto.Keccak256(PoTRLP(header))
 		signature, _ := crypto.Sign(sighash, key)
@@ -1146,7 +1146,7 @@ func TestValidatorReputationEvolution(t *testing.T) {
 	}
 	
 	// Check reputation
-	snap, err := pot.snapshot(chain, 30, chain.headers[30].Hash(), nil)
+	snap, err := poat.snapshot(chain, 30, chain.headers[30].Hash(), nil)
 	if err != nil {
 		t.Fatalf("Failed to get snapshot: %v", err)
 	}
@@ -1183,10 +1183,10 @@ func TestEmptySignerList(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	// Try to create snapshot with empty signers
-	snap := newSnapshot(config, pot.signatures, 0, common.Hash{}, []common.Address{})
+	snap := newSnapshot(config, poat.signatures, 0, common.Hash{}, []common.Address{})
 	
 	if snap != nil {
 		t.Error("Should not create snapshot with empty signers")
@@ -1201,10 +1201,10 @@ func TestSingleValidator(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(1)
-	snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
 	
 	t.Run("Single Validator Always In-Turn", func(t *testing.T) {
 		for blockNum := uint64(0); blockNum < 100; blockNum++ {
@@ -1235,11 +1235,11 @@ func TestMaxValidators(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	// Create more validators than MaxCandidates
 	signers, _ := createTestSigners(50)
-	snap := newSnapshot(config, pot.signatures, 0, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 0, common.Hash{}, signers)
 	
 	// Setup all validators
 	for _, addr := range signers {
@@ -1275,10 +1275,10 @@ func TestChallengeExpiry(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(1)
-	snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
 	
 	// Add challenge with old timestamp
 	oldTime := uint64(time.Now().Unix()) - 2000 // 33+ minutes ago
@@ -1388,10 +1388,10 @@ func TestConcurrentSnapshotAccess(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(10)
-	snap := newSnapshot(config, pot.signatures, 0, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 0, common.Hash{}, signers)
 	
 	// Concurrent reads
 	done := make(chan bool)
@@ -1420,10 +1420,10 @@ func TestConcurrentChallengeOperations(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(1)
-	snap := newSnapshot(config, pot.signatures, 0, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 0, common.Hash{}, signers)
 	
 	// Concurrent challenge additions
 	done := make(chan bool)
@@ -1482,11 +1482,11 @@ func TestLargeValidatorSet(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	// Create 500 validators
 	signers, _ := createTestSigners(500)
-	snap := newSnapshot(config, pot.signatures, 0, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 0, common.Hash{}, signers)
 	
 	// Setup all validators
 	for i, addr := range signers {
@@ -1531,10 +1531,10 @@ func TestRecentlySignedStrictCheck(t *testing.T) {
     }
     
     db := rawdb.NewMemoryDatabase()
-    pot := New(config, db)
+    poat := New(config, db)
     
     signers, keys := createTestSigners(5)
-    snap := newSnapshot(config, pot.signatures, 100, common.Hash{}, signers)
+    snap := newSnapshot(config, poat.signatures, 100, common.Hash{}, signers)
     
     // Signer 0 signed block 98
     snap.Recents[98] = signers[0]
@@ -1548,7 +1548,7 @@ func TestRecentlySignedStrictCheck(t *testing.T) {
 		chain := newTestChainReader()
 		chain.current = createTestHeader(100, common.Hash{}, signers[0], nil)
 
-		err := pot.verifySeal(chain, snap, header, nil) // << THAY THẾ nil bằng chain
+		err := poat.verifySeal(chain, snap, header, nil) // << THAY THẾ nil bằng chain
 
 		if !errors.Is(err, errRecentlySigned) {
 			t.Fatalf("Expected error '%v' but got: %v", errRecentlySigned, err)
@@ -1634,13 +1634,13 @@ func TestDeterministicActiveSet(t *testing.T) {
     }
     
     db := rawdb.NewMemoryDatabase()
-    pot := New(config, db)
+    poat := New(config, db)
     
     signers, _ := createTestSigners(10)
     
     // Create TWO identical snapshots
-    snap1 := newSnapshot(config, pot.signatures, 100, common.Hash{1}, signers)
-    snap2 := newSnapshot(config, pot.signatures, 100, common.Hash{1}, signers)
+    snap1 := newSnapshot(config, poat.signatures, 100, common.Hash{1}, signers)
+    snap2 := newSnapshot(config, poat.signatures, 100, common.Hash{1}, signers)
     
     // Setup IDENTICAL validators
     for i, addr := range signers {
@@ -1704,10 +1704,10 @@ func TestHighFrequencyChallenges(t *testing.T) {
 	}
 	
 	db := rawdb.NewMemoryDatabase()
-	pot := New(config, db)
+	poat := New(config, db)
 	
 	signers, _ := createTestSigners(1)
-	snap := newSnapshot(config, pot.signatures, 0, common.Hash{}, signers)
+	snap := newSnapshot(config, poat.signatures, 0, common.Hash{}, signers)
 	
 	// Add many challenges
 	start := time.Now()
@@ -1780,7 +1780,7 @@ func TestHelperFunctions(t *testing.T) {
 
 func TestAlgorithmSummary(t *testing.T) {
 	t.Run("Summary", func(t *testing.T) {
-		t.Log("=== PoT Algorithm Test Summary ===")
+		t.Log("=== PoAT Algorithm Test Summary ===")
 		t.Log("✓ Reputation calculation with weighted metrics")
 		t.Log("✓ Active set selection based on performance")
 		t.Log("✓ Difficulty calculation for in-turn/out-of-turn")

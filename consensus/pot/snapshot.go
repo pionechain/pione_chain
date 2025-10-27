@@ -1,6 +1,6 @@
-// Package pot implements the Proof-of-Tracing (PoT) consensus engine.
+// Package poat implements the Proof-of-Tracing (PoAT) consensus engine.
 //
-// PoT is a proof-of-authority consensus protocol that combines traditional
+// PoAT is a proof-of-authority consensus protocol that combines traditional
 // validator-based block signing with transaction tracing capabilities.
 // Validators must demonstrate their ability to trace transaction execution
 // paths in order to maintain their reputation and authorization status.
@@ -16,7 +16,7 @@
 //   - In-memory LRU caches for performance optimization
 //   - Persistent storage for long-term state and recovery
 //   - Thread-safe concurrent access to shared data structures
-package pot
+package poat
 
 import (
 	"bytes"
@@ -63,7 +63,7 @@ type Validator struct {
 }
 
 type SnapshotManager struct {
-    pot     *PoT
+    poat     *PoAT
     lock    sync.RWMutex
     cache   map[string]*Snapshot
 }
@@ -79,7 +79,7 @@ type Snapshot struct {
     Votes   []*Vote                     `json:"votes"`   
     Tally   map[common.Address]Tally    `json:"tally"`   
     
-    // PoT specific extensions
+    // PoAT specific extensions
     Validators map[common.Address]*Validator     `json:"validators"`
     ActiveSet  []common.Address                  `json:"activeSet"`
     Challenges map[common.Hash]*TracingChallenge `json:"challenges"`
@@ -101,9 +101,9 @@ const (
 )
 
 
-func NewSnapshotManager(pot *PoT) *SnapshotManager {
+func NewSnapshotManager(poat *PoAT) *SnapshotManager {
     return &SnapshotManager{
-        pot:   pot,
+        poat:   poat,
         cache: make(map[string]*Snapshot),
     }
 }
@@ -141,7 +141,7 @@ func (s *Snapshot) validate() error {
 
 func newSnapshot(config *params.PoTConfig, sigcache *sigLRU, number uint64, hash common.Hash, signers []common.Address) *Snapshot {
     if config == nil {
-        log.Error("PoT config is nil in newSnapshot")
+        log.Error("PoAT config is nil in newSnapshot")
         return nil
     }
     if sigcache == nil {
@@ -159,7 +159,7 @@ func newSnapshot(config *params.PoTConfig, sigcache *sigLRU, number uint64, hash
         Votes:    nil, // Initialize as nil like Clique
         Tally:    make(map[common.Address]Tally),
         
-        // PoT specific - Enhanced initialization
+        // PoAT specific - Enhanced initialization
         Validators:      make(map[common.Address]*Validator),
         ActiveSet:       make([]common.Address, 0),
         Challenges:      make(map[common.Hash]*TracingChallenge),
@@ -270,7 +270,7 @@ func (sm *SnapshotManager) GetSnapshot(chain consensus.ChainHeaderReader, number
         return cached.copy(), nil
     }
 
-    snap, err := sm.pot.snapshot(chain, number, hash, nil)
+    snap, err := sm.poat.snapshot(chain, number, hash, nil)
     if err != nil {
         return nil, fmt.Errorf("failed to create snapshot: %v", err)
     }

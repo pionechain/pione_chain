@@ -188,7 +188,7 @@ var (
 	}
 
 	// AllPoTProtocolChanges contains every protocol change (EIPs) introduced
-	// and accepted by the Ethereum core developers into the PoT consensus.
+	// and accepted by the Ethereum core developers into the PoAT consensus.
 	AllPoTProtocolChanges = &ChainConfig{
 		ChainID:                       big.NewInt(8386),
 		HomesteadBlock:                big.NewInt(0),
@@ -215,7 +215,7 @@ var (
 		TerminalTotalDifficultyPassed: false,
 		Ethash:                        nil,
 		Clique:                        nil,
-		PoT: &PoTConfig{
+		PoAT: &PoTConfig{
 			Period:        2,
 			MinTraceScore: 30,
 			MaxCandidates: 21,
@@ -376,7 +376,7 @@ type ScoreWeights struct {
 
 // String implements the stringer interface, returning the consensus engine details.
 func (c *PoTConfig) String() string {
-	return "pot"
+	return "poat"
 }
 
 
@@ -428,7 +428,7 @@ type ChainConfig struct {
 	// Various consensus engines
 	Ethash *EthashConfig `json:"ethash,omitempty"`
 	Clique *CliqueConfig `json:"clique,omitempty"`
- 	PoT    *PoTConfig    `json:"pot,omitempty"`
+ 	PoAT    *PoTConfig    `json:"poat,omitempty"`
 }
 
 // EthashConfig is the consensus engine configs for proof-of-work based sealing.
@@ -449,9 +449,9 @@ type CliqueConfig struct {
 func (c *CliqueConfig) String() string {
 	return "clique"
 }
-// IsPoT returns whether the PoT consensus is enabled
+// IsPoT returns whether the PoAT consensus is enabled
 func (c *ChainConfig) IsPoT() bool {
-    return c.PoT != nil
+    return c.PoAT != nil
 }
 
 // Description returns a human-readable description of ChainConfig.
@@ -464,7 +464,7 @@ func (c *ChainConfig) Description() string {
 		network = "unknown"
 	}
 	banner += fmt.Sprintf("Chain ID:  %v (%s)\n", c.ChainID, network)
-// Trong function Description(), tìm switch statement và thêm case PoT:
+// Trong function Description(), tìm switch statement và thêm case PoAT:
 	switch {
 	case c.Ethash != nil:
 		if c.TerminalTotalDifficulty == nil {
@@ -482,8 +482,8 @@ func (c *ChainConfig) Description() string {
 		} else {
 			banner += "Consensus: Beacon (proof-of-stake), merged from Clique (proof-of-authority)\n"
 		}
-	case c.PoT != nil:  // <- THÊM CASE NÀY
-		banner += "Consensus: PoT (proof-of-tracing)\n"
+	case c.PoAT != nil:  // <- THÊM CASE NÀY
+		banner += "Consensus: PoAT (proof-of-tracing)\n"
 	default:
 		banner += "Consensus: unknown\n"
 	}

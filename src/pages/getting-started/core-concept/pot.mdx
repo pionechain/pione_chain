@@ -1,15 +1,15 @@
 ---
-title: PoT
-description: PoT
-imageTitle: PoT
-path: /docs/getting-started/core-concept/pot
+title: PoAT
+description: PoAT
+imageTitle: PoAT
+path: /docs/getting-started/core-concept/poat
 ---
 
-# Proof of Tracing (PoT):
+# Proof of Tracing (PoAT):
 
 ### Cơ chế đồng thuận thông minh dựa trên hiệu suất và khả năng tracing thực tế
 
-![pot-intro](/assets/images/docs/getting-started/core-concept/POT.png)
+![poat-intro](/assets/images/docs/getting-started/core-concept/POT.png)
 
 1. **Validator (Trình xác thực):**  
    Các node tham gia mạng với khả năng xác thực giao dịch, tạo block và thực hiện tracing.
@@ -35,25 +35,25 @@ path: /docs/getting-started/core-concept/pot
 8. **Consensus Network (Mạng đồng thuận):**  
    Toàn bộ validator network hoạt động theo nguyên tắc merit-based, tự điều chỉnh để đảm bảo hiệu suất tối ưu.
 
-Cơ chế PoT yêu cầu validator duy trì điểm uy tín tối thiểu 50/100 để tham gia Active Set. Validator có điểm thấp sẽ tự động bị loại khỏi quá trình tạo block. Hệ thống khuyến khích cạnh tranh lành mạnh, validator phải liên tục cải thiện hiệu suất để duy trì vị trí trong Active Set.
+Cơ chế PoAT yêu cầu validator duy trì điểm uy tín tối thiểu 50/100 để tham gia Active Set. Validator có điểm thấp sẽ tự động bị loại khỏi quá trình tạo block. Hệ thống khuyến khích cạnh tranh lành mạnh, validator phải liên tục cải thiện hiệu suất để duy trì vị trí trong Active Set.
 
 ## Tóm tắt
 
-Bài viết giới thiệu kiến trúc blockchain tiên tiến mang tên Proof of Tracing (PoT), cơ chế đồng thuận revolutionary cho phép đánh giá và lựa chọn validator dựa trên khả năng thực tế thay vì quyền hạn tĩnh. Khác với Proof of Authority (PoA) truyền thống với danh sách validator cố định, PoT tạo ra một hệ thống **merit-based** động, nơi validator được chọn dựa trên hiệu suất lịch sử và khả năng tracing giao dịch. 
+Bài viết giới thiệu kiến trúc blockchain tiên tiến mang tên Proof of Tracing (PoAT), cơ chế đồng thuận revolutionary cho phép đánh giá và lựa chọn validator dựa trên khả năng thực tế thay vì quyền hạn tĩnh. Khác với Proof of Authority (PoA) truyền thống với danh sách validator cố định, PoAT tạo ra một hệ thống **merit-based** động, nơi validator được chọn dựa trên hiệu suất lịch sử và khả năng tracing giao dịch. 
 
-PoT cải thiện đáng kể cả tính bảo mật lẫn hiệu suất của mạng blockchain, đảm bảo chỉ những validator có năng lực cao nhất mới được tham gia tạo block. Hệ thống đã được thiết kế để đạt thông lượng cao và độ trễ thấp, phù hợp cho các ứng dụng enterprise và real-time.
+PoAT cải thiện đáng kể cả tính bảo mật lẫn hiệu suất của mạng blockchain, đảm bảo chỉ những validator có năng lực cao nhất mới được tham gia tạo block. Hệ thống đã được thiết kế để đạt thông lượng cao và độ trễ thấp, phù hợp cho các ứng dụng enterprise và real-time.
 
-## Giới thiệu về PoT
+## Giới thiệu về PoAT
 
-Hãy tưởng tượng một hệ thống ngân hàng nơi nhân viên được chọn làm cashier không dựa vào mối quan hệ hay thâm niên, mà dựa vào khả năng xử lý giao dịch chính xác và nhanh chóng. Đó chính là nguyên lý cốt lõi của PoT.
+Hãy tưởng tượng một hệ thống ngân hàng nơi nhân viên được chọn làm cashier không dựa vào mối quan hệ hay thâm niên, mà dựa vào khả năng xử lý giao dịch chính xác và nhanh chóng. Đó chính là nguyên lý cốt lõi của PoAT.
 
-Trong hệ thống PoT, mỗi validator được đánh giá liên tục qua các chỉ số khách quan. Validator nào làm việc tốt sẽ được ưu tiên tham gia tạo block, validator kém sẽ tự động bị loại. Điều này tạo ra một mạng lưới blockchain **tự tối ưu hóa**, luôn duy trì hiệu suất cao nhất.
+Trong hệ thống PoAT, mỗi validator được đánh giá liên tục qua các chỉ số khách quan. Validator nào làm việc tốt sẽ được ưu tiên tham gia tạo block, validator kém sẽ tự động bị loại. Điều này tạo ra một mạng lưới blockchain **tự tối ưu hóa**, luôn duy trì hiệu suất cao nhất.
 
-Bài viết này sẽ đi sâu vào cơ chế hoạt động, kiến trúc kỹ thuật và ưu điểm của PoT trong việc tạo ra một blockchain vừa hiệu quả, vừa công bằng và bảo mật.
+Bài viết này sẽ đi sâu vào cơ chế hoạt động, kiến trúc kỹ thuật và ưu điểm của PoAT trong việc tạo ra một blockchain vừa hiệu quả, vừa công bằng và bảo mật.
 
 ## Hàm băm mật mã (Cryptographic Hash Function)
 
-Là hàm toán học nhận vào dữ liệu có kích thước bất kỳ và trả về chuỗi đầu ra cố định. Trong PoT, hash function được sử dụng để:
+Là hàm toán học nhận vào dữ liệu có kích thước bất kỳ và trả về chuỗi đầu ra cố định. Trong PoAT, hash function được sử dụng để:
 
 - Tạo hash cho mỗi block trong blockchain
 - Ký và xác thực tracing proof
@@ -70,7 +70,7 @@ Một số đặc tính quan trọng:
 
 ![signature-verification](/assets/images/docs/getting-started/core-concept/potblockchain.png)
 
-PoT sử dụng thuật toán ECDSA (Elliptic Curve Digital Signature Algorithm) để đảm bảo tính xác thực:
+PoAT sử dụng thuật toán ECDSA (Elliptic Curve Digital Signature Algorithm) để đảm bảo tính xác thực:
 
 **Quá trình ký:**
 1. Tính hash của message (block header hoặc tracing proof)
@@ -85,9 +85,9 @@ PoT sử dụng thuật toán ECDSA (Elliptic Curve Digital Signature Algorithm)
 3. Tính điểm R' = (hash × s⁻¹) × G + (r × s⁻¹) × public_key
 4. So sánh r với hoành độ của R' để xác thực
 
-## Cấu trúc Block và Blockchain trong PoT
+## Cấu trúc Block và Blockchain trong PoAT
 
-Mỗi block trong PoT gồm các thành phần cải tiến:
+Mỗi block trong PoAT gồm các thành phần cải tiến:
 
 1. **Index:** Số thứ tự block
 2. **Timestamp:** Thời gian tạo block (Unix timestamp)
@@ -97,18 +97,18 @@ Mỗi block trong PoT gồm các thành phần cải tiến:
 6. **Nonce:** Số dùng để điều chỉnh difficulty
 7. **Block Hash:** Hash của toàn bộ block
 
-PoT sử dụng difficulty động dựa trên turn-based rotation:
+PoAT sử dụng difficulty động dựa trên turn-based rotation:
 - **In-turn validator:** difficulty = 2 (ưu tiên cao)
 - **Out-of-turn validator:** difficulty = 1 (ưu tiên thấp)
 
-![pot-block-structure](/assets/images/docs/getting-started/core-concept/chuky.png)
+![poat-block-structure](/assets/images/docs/getting-started/core-concept/chuky.png)
 
-## Nguyên lý cốt lõi của PoT
+## Nguyên lý cốt lõi của PoAT
 
-PoT hoạt động dựa trên 3 nguyên lý chính:
+PoAT hoạt động dựa trên 3 nguyên lý chính:
 
 ### 1. Merit-based Selection
-Thay vì ủy quyền tĩnh, PoT chọn validator dựa trên khả năng thực tế được đo lường qua các metrics khách quan.
+Thay vì ủy quyền tĩnh, PoAT chọn validator dựa trên khả năng thực tế được đo lường qua các metrics khách quan.
 
 ### 2. Continuous Evaluation  
 Hệ thống đánh giá validator liên tục, không phải chỉ một lần khi gia nhập mạng.
@@ -181,7 +181,7 @@ Validator trong Active Set tạo block theo thứ tự luân phiên:
 
 ## Tiết kiệm năng lượng và mở rộng quy mô
 
-PoT mang lại hiệu quả năng lượng vượt trội:
+PoAT mang lại hiệu quả năng lượng vượt trội:
 
 ### So với Proof of Work:
 - Không cần giải bài toán hash phức tạp
@@ -200,7 +200,7 @@ PoT mang lại hiệu quả năng lượng vượt trội:
 
 ## Giảm thiểu rủi ro tập trung hóa
 
-PoT giải quyết vấn đề centralization qua các cơ chế:
+PoAT giải quyết vấn đề centralization qua các cơ chế:
 
 ### Merit-based Distribution:
 - Phân quyền dựa trên khả năng, không phải tài sản
@@ -219,7 +219,7 @@ PoT giải quyết vấn đề centralization qua các cơ chế:
 
 ## Blockchain có phải là tương lai?
 
-PoT mở ra tiềm năng ứng dụng blockchain trong nhiều lĩnh vực:
+PoAT mở ra tiềm năng ứng dụng blockchain trong nhiều lĩnh vực:
 
 ### Enterprise Applications:
 - **Supply Chain:** Tracking sản phẩm với validator chuyên nghiệp
@@ -236,4 +236,4 @@ PoT mở ra tiềm năng ứng dụng blockchain trong nhiều lĩnh vực:
 - **DAOs:** Governance với validator đáng tin cậy
 - **NFT Marketplaces:** Minting và trading hiệu quả
 
-PoT không chỉ cải thiện hiệu suất kỹ thuật mà còn tạo ra một hệ sinh thái blockchain công bằng, bền vững và có khả năng mở rộng cho tương lai.
+PoAT không chỉ cải thiện hiệu suất kỹ thuật mà còn tạo ra một hệ sinh thái blockchain công bằng, bền vững và có khả năng mở rộng cho tương lai.

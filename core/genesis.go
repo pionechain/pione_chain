@@ -360,7 +360,7 @@ func LoadChainConfig(db ethdb.Database, genesis *Genesis) (*params.ChainConfig, 
 	return params.MainnetChainConfig, nil
 }
 
-// Trong configOrDefault method, thêm case cho PoT
+// Trong configOrDefault method, thêm case cho PoAT
 func (g *Genesis) configOrDefault(ghash common.Hash) *params.ChainConfig {
     switch {
     case g != nil:
@@ -374,12 +374,12 @@ func (g *Genesis) configOrDefault(ghash common.Hash) *params.ChainConfig {
     case ghash == params.GoerliGenesisHash:
         return params.GoerliChainConfig
 	default:
-		// Default to PoT for custom networks
+		// Default to PoAT for custom networks
 		return &params.ChainConfig{
 			ChainID:             big.NewInt(1),
 			HomesteadBlock:      big.NewInt(0),
 			// ... other default configs ...
-			PoT: &params.PoTConfig{
+			PoAT: &params.PoTConfig{
 				Period:        3,
 				Epoch:         30000,
 				MinTraceScore: 50,
@@ -471,8 +471,8 @@ func (g *Genesis) Commit(db ethdb.Database, triedb *triedb.Database) (*types.Blo
 	if config.Clique != nil && len(block.Extra()) < 32+crypto.SignatureLength {
 		return nil, errors.New("can't start clique chain without signers")
 	}
-	if config.PoT != nil && len(block.Extra()) < 32+crypto.SignatureLength {
-        return nil, errors.New("can't start pot chain without signers")
+	if config.PoAT != nil && len(block.Extra()) < 32+crypto.SignatureLength {
+        return nil, errors.New("can't start poat chain without signers")
     }
 	// All the checks has passed, flushAlloc the states derived from the genesis
 	// specification as well as the specification itself into the provided
